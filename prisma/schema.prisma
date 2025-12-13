@@ -1,0 +1,262 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  ACCOUNTANT
+  ADMIN
+  CARETAKER
+}
+
+enum PaymentStatus {
+  PENDING
+  VERIFIED
+  NOT_VERIFIED
+  SUSPECTED_FRAUD
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(USER)
+  isLocked  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  nic              String?
+  designation      String?
+  department       String?
+  ministry         String?
+  officeAddress    String?
+  officeTelephone  String?
+  mobileNumber     String?
+
+  bookings      Booking[]
+  notifications Notification[]
+  holds         ProvisionalHold[]
+  checkIns      CheckInLog[]
+  checkOuts     CheckOutLog[]
+}
+
+model Bungalow {
+  id          String    @id @default(uuid())
+  name        String
+  location    String?
+  description String?
+  isActive    Boolean   @default(true)
+
+  rooms       Room[]
+  bookings    Booking[]
+  holds       ProvisionalHold[]
+}
+
+model Room {
+  id          String    @id @default(uuid())
+  bungalowId  String
+  bungalow    Bungalow  @relation(fields: [bungalowId], references: [id])
+  name        String
+  type        String    // "AC", "NON_AC", "DORM"
+  capacity    Int       @default(1)
+  isDorm      Boolean   @default(false)
+  isActive    Boolean   @default(true)
+  isUnderMaintenance Boolean @default(false)
+  maintenanceNotes String?
+
+  bookings    BookingRoom[]
+  bookingBeds BookingBed[]
+  beds        Bed[]
+  holds       ProvisionalHold[]
+  blocks      RoomBlock[]
+}
+
+model Bed {
+  id        String   @id @default(uuid())
+  roomId    String
+  room      Room     @relation(fields: [roomId], references: [id])
+  bedLabel  String
+  isActive  Boolean  @default(true)
+
+  holds     ProvisionalHold[]
+  bookings  BookingBed[]
+}
+
+model File {
+  id         String           @id @default(uuid())
+  url        String
+  mimeType   String
+  size       Int
+  checksum   String           @unique
+  uploadedAt DateTime         @default(now())
+
+  documents  DocumentUpload[]
+  payments   Payment[]
+}
+
+model Booking {
+  id          String           @id @default(uuid())
+  userId      String
+  user        User             @relation(fields: [userId], references: [id])
+
+  bungalowId  String
+  bungalow    Bungalow         @relation(fields: [bungalowId], references: [id])
+
+  checkInDate DateTime
+  checkOutDate DateTime
+  status      String           @default("PENDING_ACCOUNTANT")
+
+  isUrgent    Boolean          @default(false)
+  urgentReason String?
+  isOfficial  Boolean          @default(false)
+  overrideReason String?
+
+  checkedInAt DateTime?
+  checkedOutAt DateTime?
+  isNoShow    Boolean          @default(false)
+  noShowMarkedAt DateTime?
+
+  cancelledAt DateTime?
+  cancellationReason String?
+  cancelledBy String?
+  refundStatus String?
+
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  rooms       BookingRoom[]
+  beds        BookingBed[]
+  guests      BookingGuest[]
+  payments    Payment[]
+  documents   DocumentUpload[]
+  notifications Notification[]
+  checkIns    CheckInLog[]
+  checkOuts   CheckOutLog[]
+}
+
+model BookingRoom {
+  id         String   @id @default(uuid())
+  bookingId  String
+  booking    Booking  @relation(fields: [bookingId], references: [id])
+  roomId     String
+  room       Room     @relation(fields: [roomId], references: [id])
+}
+
+model BookingBed {
+  id        String   @id @default(uuid())
+  bookingId String
+  booking   Booking  @relation(fields: [bookingId], references: [id])
+  roomId    String
+  room      Room     @relation(fields: [roomId], references: [id])
+  bedId     String
+  bed       Bed      @relation(fields: [bedId], references: [id])
+  gender    Gender
+}
+
+model BookingGuest {
+  id          String   @id @default(uuid())
+  bookingId   String
+  booking     Booking  @relation(fields: [bookingId], references: [id])
+  name        String
+  relationship String
+  nic         String?
+}
+
+model Payment {
+  id           String         @id @default(uuid())
+  bookingId    String
+  booking      Booking        @relation(fields: [bookingId], references: [id])
+  amount       Decimal        @db.Decimal(10, 2)
+  slipFileId   String
+  slipFile     File           @relation(fields: [slipFileId], references: [id])
+  status       PaymentStatus  @default(PENDING)
+  createdAt    DateTime       @default(now())
+}
+
+model DocumentUpload {
+  id         String   @id @default(uuid())
+  bookingId  String
+  booking    Booking  @relation(fields: [bookingId], references: [id])
+  fileId     String
+  file       File     @relation(fields: [fileId], references: [id])
+  type       String   // e.g., "APPROVAL_FORM"
+  createdAt  DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  bookingId String?
+  booking   Booking? @relation(fields: [bookingId], references: [id])
+  type      String   // e.g. PAYMENT_VERIFIED, BOOKING_APPROVED, FRAUD_LOCK
+  message   String
+  createdAt DateTime @default(now())
+  seen      Boolean  @default(false)
+}
+
+model ProvisionalHold {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+
+  bungalowId  String
+  bungalow    Bungalow @relation(fields: [bungalowId], references: [id])
+
+  roomId      String?
+  room        Room?    @relation(fields: [roomId], references: [id])
+
+  bedId       String?
+  bed         Bed?     @relation(fields: [bedId], references: [id])
+
+  checkInDate DateTime
+  checkOutDate DateTime
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+}
+
+model RoomBlock {
+  id        String   @id @default(uuid())
+  roomId    String
+  room      Room     @relation(fields: [roomId], references: [id])
+  startDate DateTime
+  endDate   DateTime
+  reason    String?
+  createdAt DateTime @default(now())
+}
+
+model CheckInLog {
+  id              String   @id @default(uuid())
+  bookingId       String
+  booking         Booking  @relation(fields: [bookingId], references: [id])
+  caretakerId     String
+  caretaker       User     @relation(fields: [caretakerId], references: [id])
+  nicVerified     String
+  peopleCount     Int
+  actualCheckInTime DateTime @default(now())
+  notes           String?
+  createdAt       DateTime @default(now())
+}
+
+model CheckOutLog {
+  id                String   @id @default(uuid())
+  bookingId         String
+  booking           Booking  @relation(fields: [bookingId], references: [id])
+  caretakerId       String
+  caretaker         User     @relation(fields: [caretakerId], references: [id])
+  actualCheckOutTime DateTime @default(now())
+  maintenanceRequired Boolean @default(false)
+  maintenanceNotes String?
+  notes             String?
+  createdAt         DateTime @default(now())
+}
