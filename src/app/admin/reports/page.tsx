@@ -35,7 +35,7 @@ export default async function AdminReportsPage() {
   });
 
   const totalRevenue = payments.reduce(
-    (sum, p) => sum + parseFloat(p.amount.toString()),
+    (sum: number, p: any) => sum + parseFloat(p.amount.toString()),
     0
   );
 
