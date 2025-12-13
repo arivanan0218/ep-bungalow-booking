@@ -25,7 +25,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       orderBy: { name: "asc" },
     });
 
-    const response = rooms.map((r) => ({
+    const response = rooms.map((r: typeof rooms[number]) => ({
       id: r.id,
       name: r.name,
       type: r.type,
@@ -67,7 +67,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     return NextResponse.json({ rooms: [], meta: { start, end } });
   }
 
-  const roomIds = rooms.map((r) => r.id);
+  const roomIds = rooms.map((r: typeof rooms[number]) => r.id);
 
   // 3) Check overlapping bookings in key statuses
   const conflictingStatuses = [
@@ -90,7 +90,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     },
   });
 
-  const bookedSet = new Set(bookedRooms.map((b) => b.roomId));
+  const bookedSet = new Set(bookedRooms.map((b: typeof bookedRooms[number]) => b.roomId));
 
   // 4) Check overlapping provisional holds
   const holds = await prisma.provisionalHold.findMany({
@@ -104,7 +104,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     select: { roomId: true },
   });
 
-  const heldSet = new Set(holds.map((h) => h.roomId!).filter(Boolean));
+  const heldSet = new Set(holds.map((h: typeof holds[number]) => h.roomId!).filter(Boolean));
 
   // 5) Check room blocks
   const blocks = await prisma.roomBlock.findMany({
@@ -116,10 +116,10 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     select: { roomId: true },
   });
 
-  const blockedSet = new Set(blocks.map((b) => b.roomId));
+  const blockedSet = new Set(blocks.map((b: typeof blocks[number]) => b.roomId));
 
   // 6) Build response
-  const response = rooms.map((r) => {
+  const response = rooms.map((r: typeof rooms[number]) => {
     let available = true;
     let reason = "AVAILABLE";
 

@@ -26,7 +26,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     orderBy: { name: "asc" },
   });
 
-  const response = rooms.map((r) => ({
+  const response = rooms.map((r: typeof rooms[number]) => ({
     id: r.id,
     name: r.name,
     type: r.type,

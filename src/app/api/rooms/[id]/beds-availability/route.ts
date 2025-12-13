@@ -53,12 +53,12 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     );
   }
 
-  const beds = room.beds.filter((b) => b.isActive);
+  const beds = room.beds.filter((b: typeof room.beds[number]) => b.isActive);
   if (beds.length === 0) {
     return NextResponse.json({ beds: [], roomGender: null });
   }
 
-  const bedIds = beds.map((b) => b.id);
+  const bedIds = beds.map((b: typeof beds[number]) => b.id);
   const keyStatuses = ["APPROVED", "PENDING_ACCOUNTANT", "PENDING_ADMIN"];
 
   // BookingBed records for overlapping bookings
@@ -81,7 +81,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
   let roomGender: "MALE" | "FEMALE" | null = null;
   if (bookingBeds.length > 0) {
     roomGender = bookingBeds[0].gender;
-    const mixed = bookingBeds.some((b) => b.gender !== roomGender);
+    const mixed = bookingBeds.some((b: typeof bookingBeds[number]) => b.gender !== roomGender);
     if (mixed) {
       // Should never happen if logic enforced, but safe guard
       return NextResponse.json(
@@ -106,14 +106,14 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
   });
 
   const occupiedBedIds = new Set(
-    bookingBeds.map((b) => b.bedId)
+    bookingBeds.map((b: typeof bookingBeds[number]) => b.bedId)
   );
   const holdBedIds = new Set(
-    holds.map((h) => h.bedId!).filter(Boolean)
+    holds.map((h: typeof holds[number]) => h.bedId!).filter(Boolean)
   );
 
-  const bedInfo = beds.map((b) => {
-    const bookingBed = bookingBeds.find((bb) => bb.bedId === b.id);
+  const bedInfo = beds.map((b: typeof beds[number]) => {
+    const bookingBed = bookingBeds.find((bb: typeof bookingBeds[number]) => bb.bedId === b.id);
     const occupied = occupiedBedIds.has(b.id);
     const onHold = holdBedIds.has(b.id);
     const gender = bookingBed ? bookingBed.gender : null;
