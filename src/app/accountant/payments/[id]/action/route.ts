@@ -5,7 +5,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 
 interface RouteParams {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }
 
 export async function POST(req: NextRequest, { params }: RouteParams) {
@@ -15,7 +15,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const paymentId = params.id;
+  const { id: paymentId } = await params;
   const body = await req.json().catch(() => null);
   const action = body?.action as "VERIFY" | "REJECT" | "FRAUD" | undefined;
 

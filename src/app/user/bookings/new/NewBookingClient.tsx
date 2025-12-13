@@ -143,12 +143,20 @@ export default function NewBookingClient({
       return;
     }
 
+    if (!approvalFile || !slipFile) {
+      showToast("error", "Please upload both approval document and payment slip.");
+      return;
+    }
+
+    const approval = approvalFile;
+    const slip = slipFile;
+
     setLoading(true);
 
     try {
       // 1) Upload files
-      const approvalFileId = await uploadFile(approvalFile);
-      const slipFileId = await uploadFile(slipFile);
+      const approvalFileId = await uploadFile(approval);
+      const slipFileId = await uploadFile(slip);
 
       // 2) Prepare guests
       const filteredGuests = guests.filter(

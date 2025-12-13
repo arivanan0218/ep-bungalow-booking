@@ -3,11 +3,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
 interface RouteParams {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }
 
 export async function GET(req: NextRequest, { params }: RouteParams) {
-  const roomId = params.id;
+  const { id: roomId } = await params;
   const { searchParams } = new URL(req.url);
 
   const start = searchParams.get("start");
