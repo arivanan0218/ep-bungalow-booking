@@ -48,7 +48,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     const end = booking.checkOutDate;
     const roomIds = booking.rooms.map((br) => br.roomId);
 
-    await prisma.$transaction(async (tx) => {
+    await prisma.$transaction(async (tx: any) => {
       if (action === "APPROVE") {
         if (roomIds.length === 0) {
           throw new Error("No rooms attached to booking");

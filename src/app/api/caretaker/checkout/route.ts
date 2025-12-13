@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    await prisma.$transaction(async (tx) => {
+    await prisma.$transaction(async (tx: any) => {
       await tx.checkOutLog.create({
         data: {
           bookingId,

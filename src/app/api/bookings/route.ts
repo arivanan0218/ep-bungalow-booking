@@ -152,7 +152,7 @@ export async function POST(req: NextRequest) {
       "PENDING_ADMIN",
     ];
 
-    const booking = await prisma.$transaction(async (tx) => {
+    const booking = await prisma.$transaction(async (tx: any) => {
       // Identify dorm vs normal rooms first
       const dormRooms = dbRooms.filter((r) => r.isDorm);
       const normalRooms = dbRooms.filter((r) => !r.isDorm);
@@ -229,7 +229,7 @@ export async function POST(req: NextRequest) {
         if (existingBookingBeds.length > 0) {
           const existingGender = existingBookingBeds[0].gender;
           const mixed = existingBookingBeds.some(
-            (b) => b.gender !== existingGender
+            (b: any) => b.gender !== existingGender
           );
           if (mixed) {
             throw new Error(
@@ -253,7 +253,7 @@ export async function POST(req: NextRequest) {
           throw new Error("No beds configured for this dorm room.");
         }
 
-        const bedIds = beds.map((b) => b.id);
+        const bedIds = beds.map((b: any) => b.id);
 
         // Beds in use by existing bookings
         const bookedBeds = await tx.bookingBed.findMany({
@@ -268,7 +268,7 @@ export async function POST(req: NextRequest) {
           },
         });
 
-        const bookedBedIds = new Set(bookedBeds.map((b) => b.bedId));
+        const bookedBedIds = new Set(bookedBeds.map((b: any) => b.bedId));
 
         // Beds on hold
         const holds = await tx.provisionalHold.findMany({
@@ -283,11 +283,11 @@ export async function POST(req: NextRequest) {
         });
 
         const holdBedIds = new Set(
-          holds.map((h) => h.bedId!).filter(Boolean)
+          holds.map((h: any) => h.bedId!).filter(Boolean)
         );
 
         const availableBeds = beds.filter(
-          (b) => !bookedBedIds.has(b.id) && !holdBedIds.has(b.id)
+          (b: any) => !bookedBedIds.has(b.id) && !holdBedIds.has(b.id)
         );
 
         if (availableBeds.length < dormBedsRequested) {
@@ -298,7 +298,7 @@ export async function POST(req: NextRequest) {
 
         dormBedIds = availableBeds
           .slice(0, dormBedsRequested)
-          .map((b) => b.id);
+          .map((b: any) => b.id);
       }
 
       // 2c) Check conflicts with room-level holds (non-bed-specific)

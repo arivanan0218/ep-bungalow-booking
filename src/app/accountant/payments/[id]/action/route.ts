@@ -50,7 +50,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     const booking = payment.booking;
     const user = booking.user;
 
-    await prisma.$transaction(async (tx) => {
+    await prisma.$transaction(async (tx: any) => {
       if (action === "VERIFY") {
         await tx.payment.update({
           where: { id: payment.id },

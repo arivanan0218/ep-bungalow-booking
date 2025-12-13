@@ -71,7 +71,7 @@ export async function POST(
       }
     }
 
-    await prisma.$transaction(async (tx) => {
+    await prisma.$transaction(async (tx: any) => {
       await tx.booking.update({
         where: { id: bookingId },
         data: {
