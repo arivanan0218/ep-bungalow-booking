@@ -84,12 +84,13 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  if (!approvalFileId || !slipFileId) {
-    return NextResponse.json(
-      { error: "Approval form and payment slip are required" },
-      { status: 400 }
-    );
-  }
+  // Temporarily disabled for Vercel deployment - file uploads not supported
+  // if (!approvalFileId || !slipFileId) {
+  //   return NextResponse.json(
+  //     { error: "Approval form and payment slip are required" },
+  //     { status: 400 }
+  //   );
+  // }
 
   const numericAmount = parseFloat(amount);
   if (isNaN(numericAmount) || numericAmount <= 0) {
@@ -427,24 +428,28 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      // 8) Payment
-      await tx.payment.create({
-        data: {
-          bookingId: createdBooking.id,
-          amount: numericAmount,
-          slipFileId,
-          status: "PENDING",
-        },
-      });
+      // 8) Payment - only create if slip file is provided
+      if (slipFileId) {
+        await tx.payment.create({
+          data: {
+            bookingId: createdBooking.id,
+            amount: numericAmount,
+            slipFileId,
+            status: "PENDING",
+          },
+        });
+      }
 
-      // 9) Approval form
-      await tx.documentUpload.create({
-        data: {
-          bookingId: createdBooking.id,
-          fileId: approvalFileId,
-          type: "APPROVAL_FORM",
-        },
-      });
+      // 9) Approval form - only create if approval file is provided
+      if (approvalFileId) {
+        await tx.documentUpload.create({
+          data: {
+            bookingId: createdBooking.id,
+            fileId: approvalFileId,
+            type: "APPROVAL_FORM",
+          },
+        });
+      }
 
       return createdBooking;
     });
