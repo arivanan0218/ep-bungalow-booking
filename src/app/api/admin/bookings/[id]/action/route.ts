@@ -46,7 +46,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
     const start = booking.checkInDate;
     const end = booking.checkOutDate;
-    const roomIds = booking.rooms.map((br) => br.roomId);
+    const roomIds = booking.rooms.map((br: any) => br.roomId);
 
     await prisma.$transaction(async (tx: any) => {
       if (action === "APPROVE") {
