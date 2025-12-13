@@ -42,7 +42,7 @@ async function checkNoShows() {
   for (const booking of noShows) {
     console.log(`Processing booking ${booking.id} for ${booking.user.name}`);
     
-    await prisma.$transaction(async (tx) => {
+    await prisma.$transaction(async (tx: any) => {
       // Mark booking as no-show
       await tx.booking.update({
         where: { id: booking.id },
