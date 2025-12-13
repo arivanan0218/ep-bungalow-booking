@@ -168,7 +168,7 @@ async function main() {
   });
 
   // Add beds for Dorm A (Dehiwala)
-  const dormA = dehiwala.rooms.find((r) => r.name === "Dorm A");
+  const dormA = dehiwala.rooms.find((r: { name: string }) => r.name === "Dorm A");
   if (dormA) {
     const bedCreates = Array.from({ length: 8 }).map((_, i) => ({
       roomId: dormA.id,
