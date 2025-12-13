@@ -134,7 +134,7 @@ export async function POST(req: NextRequest) {
 
     // Multi-room rule: all same bungalow
     const allSameBungalow = dbRooms.every(
-      (r) => r.bungalowId === bungalowId
+      (r: any) => r.bungalowId === bungalowId
     );
     if (!allSameBungalow) {
       return NextResponse.json(
