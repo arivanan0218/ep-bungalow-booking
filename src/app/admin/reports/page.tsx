@@ -67,10 +67,10 @@ export default async function AdminReportsPage() {
     completedBookings,
     noShowBookings,
     totalRevenue,
-    bookingsByBungalow: bookingsByBungalow.map((b) => ({
+    bookingsByBungalow: bookingsByBungalow.map((b: any) => ({
       bungalowId: b.bungalowId,
       bungalowName:
-        bungalows.find((bg) => bg.id === b.bungalowId)?.name || "Unknown",
+        bungalows.find((bg: any) => bg.id === b.bungalowId)?.name || "Unknown",
       count: b._count,
     })),
     recentBookings: JSON.parse(JSON.stringify(recentBookings)),
