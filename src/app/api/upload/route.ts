@@ -1,5 +1,21 @@
 // src/app/api/upload/route.ts
+// TODO: File upload is currently disabled for Vercel deployment
+// Vercel serverless functions have read-only filesystem
+// Need to migrate to external storage (Vercel Blob, Cloudinary, S3, etc.)
+
 import { NextRequest, NextResponse } from "next/server";
+
+export async function POST(req: NextRequest) {
+  return NextResponse.json(
+    {
+      error: "File upload is temporarily disabled. Please use external storage service.",
+      message: "Vercel serverless functions do not support filesystem writes. Migrate to Vercel Blob, Cloudinary, or S3."
+    },
+    { status: 501 }
+  );
+}
+
+/* Original implementation - commented out for Vercel deployment
 import { prisma } from "@/lib/prisma";
 import { randomUUID, createHash } from "crypto";
 import { writeFile, mkdir } from "fs/promises";
@@ -26,9 +42,9 @@ export async function POST(req: NextRequest) {
 
   if (existingFile) {
     // Return existing file instead of creating duplicate
-    return NextResponse.json({ 
-      fileId: existingFile.id, 
-      url: existingFile.url 
+    return NextResponse.json({
+      fileId: existingFile.id,
+      url: existingFile.url
     });
   }
 
@@ -58,3 +74,4 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({ fileId: dbFile.id, url: dbFile.url });
 }
+*/
