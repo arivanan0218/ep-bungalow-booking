@@ -154,12 +154,12 @@ export async function POST(req: NextRequest) {
 
     const booking = await prisma.$transaction(async (tx: any) => {
       // Identify dorm vs normal rooms first
-      const dormRooms = dbRooms.filter((r) => r.isDorm);
-      const normalRooms = dbRooms.filter((r) => !r.isDorm);
+      const dormRooms = dbRooms.filter((r: any) => r.isDorm);
+      const normalRooms = dbRooms.filter((r: any) => !r.isDorm);
 
       // 1) Check conflicts with existing bookings (room-level) - ONLY for non-dorm rooms
       // Dorm rooms will be checked at bed level with gender consideration
-      const normalRoomIds = normalRooms.map((r) => r.id);
+      const normalRoomIds = normalRooms.map((r: any) => r.id);
       
       if (normalRoomIds.length > 0) {
         const conflictingBookings = await tx.bookingRoom.findMany({
