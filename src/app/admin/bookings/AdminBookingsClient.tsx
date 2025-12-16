@@ -76,6 +76,7 @@ export default function AdminBookingsClient({
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedBungalow, setSelectedBungalow] = useState("all");
   const [selectedRoom, setSelectedRoom] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
@@ -105,6 +106,12 @@ export default function AdminBookingsClient({
       const matchesRoom = selectedRoom === "all" || 
         b.rooms.some(r => r.room.name === selectedRoom);
       
+      const matchesStatus = 
+        statusFilter === "all" ||
+        (statusFilter === "pending" && b.status === "PENDING_ADMIN") ||
+        (statusFilter === "approved" && b.status === "APPROVED") ||
+        (statusFilter === "rejected" && b.status === "REJECTED");
+      
       const bookingStart = new Date(b.checkInDate);
       const bookingEnd = new Date(b.checkOutDate);
       const filterStart = startDate ? new Date(startDate) : null;
@@ -114,9 +121,9 @@ export default function AdminBookingsClient({
         (!filterStart || bookingStart >= filterStart) &&
         (!filterEnd || bookingEnd <= filterEnd);
       
-      return matchesSearch && matchesBungalow && matchesRoom && matchesDateRange;
+      return matchesSearch && matchesBungalow && matchesRoom && matchesStatus && matchesDateRange;
     });
-  }, [bookings, searchTerm, selectedBungalow, selectedRoom, startDate, endDate]);
+  }, [bookings, searchTerm, selectedBungalow, selectedRoom, statusFilter, startDate, endDate]);
 
   const totalPages = Math.ceil(filteredBookings.length / itemsPerPage);
   const paginatedBookings = filteredBookings.slice(
@@ -142,7 +149,9 @@ export default function AdminBookingsClient({
         throw new Error(data.error || "Action failed");
       }
 
-      setBookings((prev) => prev.filter((b) => b.id !== bookingId));
+      setBookings((prev) => prev.map((b) => 
+        b.id === bookingId ? { ...b, status: action === "APPROVE" ? "APPROVED" : "REJECTED" } : b
+      ));
     } catch (err: any) {
       setError(err.message || "Something went wrong");
     } finally {
@@ -184,6 +193,50 @@ export default function AdminBookingsClient({
           {error}
         </div>
       )}
+
+      {/* Status Filter Tabs */}
+      <div className="flex items-center gap-2 mb-6 border-b border-gray-200">
+        <button
+          onClick={() => setStatusFilter("all")}
+          className={`px-4 py-2.5 text-sm font-medium transition-colors border-b-2 ${
+            statusFilter === "all"
+              ? "border-purple-600 text-purple-600"
+              : "border-transparent text-gray-600 hover:text-gray-900"
+          }`}
+        >
+          All Bookings
+        </button>
+        <button
+          onClick={() => setStatusFilter("pending")}
+          className={`px-4 py-2.5 text-sm font-medium transition-colors border-b-2 ${
+            statusFilter === "pending"
+              ? "border-purple-600 text-purple-600"
+              : "border-transparent text-gray-600 hover:text-gray-900"
+          }`}
+        >
+          Pending
+        </button>
+        <button
+          onClick={() => setStatusFilter("approved")}
+          className={`px-4 py-2.5 text-sm font-medium transition-colors border-b-2 ${
+            statusFilter === "approved"
+              ? "border-purple-600 text-purple-600"
+              : "border-transparent text-gray-600 hover:text-gray-900"
+          }`}
+        >
+          Approved
+        </button>
+        <button
+          onClick={() => setStatusFilter("rejected")}
+          className={`px-4 py-2.5 text-sm font-medium transition-colors border-b-2 ${
+            statusFilter === "rejected"
+              ? "border-purple-600 text-purple-600"
+              : "border-transparent text-gray-600 hover:text-gray-900"
+          }`}
+        >
+          Rejected
+        </button>
+      </div>
 
       {/* Header with Title and Date Filters */}
       <div className="flex items-center justify-between mb-6">
@@ -361,9 +414,8 @@ export default function AdminBookingsClient({
                       <td className="px-4 py-3.5">
                         <div className="flex items-center gap-2">
                           <button
-                            onClick={() => handleAction(b.id, "APPROVE")}
-                            disabled={loadingId === b.id}
-                            className="p-1.5 hover:bg-gray-100 rounded-full transition-colors disabled:opacity-50"
+                            onClick={() => window.location.href = `/admin/bookings/${b.id}`}
+                            className="p-1.5 hover:bg-gray-100 rounded-full transition-colors"
                             title="View details"
                           >
                             <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -372,13 +424,22 @@ export default function AdminBookingsClient({
                             </svg>
                           </button>
                           {b.status === "PENDING_ADMIN" && (
-                            <button
-                              onClick={() => handleAction(b.id, "APPROVE")}
-                              disabled={loadingId === b.id}
-                              className="px-3.5 py-1.5 bg-green-600 text-white text-xs font-medium rounded-md hover:bg-green-700 transition-colors disabled:opacity-50"
-                            >
-                              Approve
-                            </button>
+                            <>
+                              <button
+                                onClick={() => handleAction(b.id, "APPROVE")}
+                                disabled={loadingId === b.id}
+                                className="px-3.5 py-1.5 bg-green-600 text-white text-xs font-medium rounded-md hover:bg-green-700 transition-colors disabled:opacity-50"
+                              >
+                                Approve
+                              </button>
+                              <button
+                                onClick={() => handleAction(b.id, "REJECT")}
+                                disabled={loadingId === b.id}
+                                className="px-3.5 py-1.5 bg-red-600 text-white text-xs font-medium rounded-md hover:bg-red-700 transition-colors disabled:opacity-50"
+                              >
+                                Reject
+                              </button>
+                            </>
                           )}
                         </div>
                       </td>

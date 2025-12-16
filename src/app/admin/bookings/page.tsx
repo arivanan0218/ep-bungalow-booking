@@ -12,7 +12,6 @@ export default async function AdminBookingsPage() {
   }
 
   const bookings = await prisma.booking.findMany({
-    where: { status: "PENDING_ADMIN" },
     include: {
       user: true,
       bungalow: true,
@@ -32,7 +31,7 @@ export default async function AdminBookingsPage() {
         include: { file: true },
       },
     },
-    orderBy: { createdAt: "asc" },
+    orderBy: { createdAt: "desc" },
   });
 
   const plain = JSON.parse(JSON.stringify(bookings));
