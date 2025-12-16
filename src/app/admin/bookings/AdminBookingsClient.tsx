@@ -1,12 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 
 type RoomInfo = {
   room: {
     id: string;
     name: string;
     type: string;
+  };
+};
+
+type BedInfo = {
+  id: string;
+  bedId: string;
+  gender: string;
+  bed: {
+    bedLabel: string;
   };
 };
 
@@ -49,6 +58,7 @@ type BookingItem = {
     name: string;
   };
   rooms: RoomInfo[];
+  beds: BedInfo[];
   guests: GuestInfo[];
   payments: PaymentInfo[];
   documents: DocumentInfo[];
@@ -62,6 +72,57 @@ export default function AdminBookingsClient({
   const [bookings, setBookings] = useState<BookingItem[]>(initialBookings);
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedBungalow, setSelectedBungalow] = useState("all");
+  const [selectedRoom, setSelectedRoom] = useState("all");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
+
+  const bungalows = useMemo(() => {
+    const unique = new Set(bookings.map(b => b.bungalow.name));
+    return Array.from(unique);
+  }, [bookings]);
+
+  const rooms = useMemo(() => {
+    const unique = new Set(
+      bookings.flatMap(b => b.rooms.map(r => r.room.name))
+    );
+    return Array.from(unique);
+  }, [bookings]);
+
+  const filteredBookings = useMemo(() => {
+    return bookings.filter(b => {
+      const matchesSearch = 
+        b.user.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        b.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        b.bungalow.name.toLowerCase().includes(searchTerm.toLowerCase());
+      
+      const matchesBungalow = selectedBungalow === "all" || b.bungalow.name === selectedBungalow;
+      
+      const matchesRoom = selectedRoom === "all" || 
+        b.rooms.some(r => r.room.name === selectedRoom);
+      
+      const bookingStart = new Date(b.checkInDate);
+      const bookingEnd = new Date(b.checkOutDate);
+      const filterStart = startDate ? new Date(startDate) : null;
+      const filterEnd = endDate ? new Date(endDate) : null;
+      
+      const matchesDateRange = 
+        (!filterStart || bookingStart >= filterStart) &&
+        (!filterEnd || bookingEnd <= filterEnd);
+      
+      return matchesSearch && matchesBungalow && matchesRoom && matchesDateRange;
+    });
+  }, [bookings, searchTerm, selectedBungalow, selectedRoom, startDate, endDate]);
+
+  const totalPages = Math.ceil(filteredBookings.length / itemsPerPage);
+  const paginatedBookings = filteredBookings.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
 
   async function handleAction(
     bookingId: string,
@@ -81,7 +142,6 @@ export default function AdminBookingsClient({
         throw new Error(data.error || "Action failed");
       }
 
-      // remove from list (handled)
       setBookings((prev) => prev.filter((b) => b.id !== bookingId));
     } catch (err: any) {
       setError(err.message || "Something went wrong");
@@ -90,178 +150,324 @@ export default function AdminBookingsClient({
     }
   }
 
-  if (bookings.length === 0) {
-    return (
-      <div className="bg-white border rounded-lg p-4 shadow-sm text-sm">
-        <p className="text-gray-500">No bookings pending admin approval.</p>
-      </div>
-    );
-  }
+  const getPaymentBadgeColor = (status: string) => {
+    switch (status) {
+      case "VERIFIED":
+        return "bg-green-100 text-green-700";
+      case "NOT_VERIFIED":
+        return "bg-red-100 text-red-700";
+      case "PENDING":
+        return "bg-yellow-100 text-yellow-700";
+      default:
+        return "bg-gray-100 text-gray-700";
+    }
+  };
+
+  const getStatusBadgeColor = (status: string) => {
+    switch (status) {
+      case "APPROVED":
+        return "bg-green-600 text-white";
+      case "REJECTED":
+        return "bg-red-100 text-red-700";
+      case "PENDING_ADMIN":
+      case "PENDING_ACCOUNTANT":
+        return "bg-purple-100 text-purple-700";
+      default:
+        return "bg-gray-100 text-gray-700";
+    }
+  };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-6">
       {error && (
-        <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded">
+        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
           {error}
-        </p>
+        </div>
       )}
 
-      {bookings.map((b) => {
-        const start = new Date(b.checkInDate).toLocaleDateString();
-        const end = new Date(b.checkOutDate).toLocaleDateString();
-        const created = new Date(b.createdAt).toLocaleString(undefined, {
-          dateStyle: "short",
-          timeStyle: "short",
-        });
+      {/* Header with Title and Date Filters */}
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900 mb-1">
+            Bookings
+          </h1>
+          <p className="text-sm text-gray-600">
+            Review, filter, and manage all booking applications.
+          </p>
+        </div>
+        
+        {/* Date Range Filters */}
+        <div className="flex items-center gap-3">
+        <div className="relative">
+          <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+          <input
+            type="date"
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
+            className="pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white text-gray-900 w-[170px]"
+          />
+        </div>
+        <span className="text-gray-500 text-sm font-medium">to</span>
+        <div className="relative">
+          <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+          <input
+            type="date"
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
+            className="pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white text-gray-900 w-[170px]"
+          />
+        </div>
+        </div>
+      </div>
 
-        const payment = b.payments[0];
-        const approvalDoc = b.documents.find(
-          (d) => d.type === "APPROVAL_FORM"
-        );
+      {/* Search and Filters Row */}
+      <div className="flex gap-3">
+        {/* Search */}
+        <div className="flex-1 relative max-w-sm">
+          <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input
+            type="text"
+            placeholder="Search for..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white text-gray-900 text-sm placeholder:text-gray-400"
+          />
+        </div>
 
-        return (
-          <div
-            key={b.id}
-            className="bg-white border rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow"
+        {/* Bungalow Filter */}
+        <div className="relative">
+          <select
+            value={selectedBungalow}
+            onChange={(e) => setSelectedBungalow(e.target.value)}
+            className="appearance-none pl-4 pr-10 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white text-gray-700 text-sm w-[200px] cursor-pointer"
           >
-            {/* Header Section */}
-            <div className="flex justify-between items-start mb-4 pb-4 border-b">
-              <div className="flex-1">
-                <h3 className="text-lg font-bold text-gray-900 mb-1">
-                  {b.bungalow.name}
-                </h3>
-                <p className="text-sm font-medium text-gray-700">
-                  {start} — {end}
-                </p>
-                <p className="text-sm text-gray-600 mt-2">
-                  <span className="font-medium">Applicant:</span> {b.user.name} ({b.user.email})
-                </p>
-                <p className="text-sm text-gray-600 mt-1">
-                  <span className="font-medium">Rooms:</span>{" "}
-                  {b.rooms.map((r) => r.room.name).join(", ") || "N/A"}
-                </p>
-              </div>
-              <div className="text-right ml-4">
-                <div className="mb-3">
-                  <p className="text-xs text-gray-500 uppercase tracking-wide mb-1">
-                    Booking Status
-                  </p>
-                  <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-800">
-                    {b.status}
-                  </span>
-                </div>
-                <p className="text-xs text-gray-500 mb-3">
-                  <span className="font-medium">Submitted:</span> {created}
-                </p>
-                {payment && (
-                  <div className="bg-gray-50 rounded p-3">
-                    <p className="text-xs text-gray-500 uppercase tracking-wide mb-1">
-                      Amount
-                    </p>
-                    <p className="text-lg font-bold text-gray-900 mb-1">
-                      {payment.amount}
-                    </p>
-                    <span className="inline-block px-2 py-1 rounded text-xs font-semibold bg-green-100 text-green-800">
-                      Payment: {payment.status}
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
+            <option value="all">Select bungalow</option>
+            {bungalows.map(b => (
+              <option key={b} value={b}>{b}</option>
+            ))}
+          </select>
+          <svg className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+          </svg>
+        </div>
 
-            {/* Guests Section */}
-            {b.guests.length > 0 && (
-              <div className="mb-4">
-                <p className="text-sm font-semibold text-gray-900 mb-2">
-                  Guests ({b.guests.length})
-                </p>
-                <ul className="space-y-1">
-                  {b.guests.map((g) => (
-                    <li key={g.id} className="text-sm text-gray-700 pl-4 border-l-2 border-gray-200">
-                      <span className="font-medium">{g.name}</span> – {g.relationship}
-                      {g.nic ? ` (NIC: ${g.nic})` : ""}
-                    </li>
-                  ))}
-                </ul>
-              </div>
+        {/* Room Filter */}
+        <div className="relative">
+          <select
+            value={selectedRoom}
+            onChange={(e) => setSelectedRoom(e.target.value)}
+            className="appearance-none pl-4 pr-10 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white text-gray-700 text-sm w-[180px] cursor-pointer"
+          >
+            <option value="all">Select room</option>
+            {rooms.map(r => (
+              <option key={r} value={r}>{r}</option>
+            ))}
+          </select>
+          <svg className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+          </svg>
+        </div>
+      </div>
+
+      {/* Table */}
+      <div className="bg-white rounded-lg border border-gray-200 overflow-hidden shadow-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <thead className="bg-white border-b border-gray-200">
+              <tr>
+                <th className="px-4 py-3.5 text-left text-xs font-semibold text-gray-700">
+                  Booking ID
+                </th>
+                <th className="px-4 py-3.5 text-left text-xs font-semibold text-gray-700">
+                  Applicant Name
+                </th>
+                <th className="px-4 py-3.5 text-left text-xs font-semibold text-gray-700">
+                  Bungalow
+                </th>
+                <th className="px-4 py-3.5 text-left text-xs font-semibold text-gray-700">
+                  Room / Bed
+                </th>
+                <th className="px-4 py-3.5 text-left text-xs font-semibold text-gray-700">
+                  Check-in
+                </th>
+                <th className="px-4 py-3.5 text-left text-xs font-semibold text-gray-700">
+                  Check-out
+                </th>
+                <th className="px-4 py-3.5 text-left text-xs font-semibold text-gray-700">
+                  Payment
+                </th>
+                <th className="px-4 py-3.5 text-left text-xs font-semibold text-gray-700">
+                  Admin Status
+                </th>
+                <th className="px-4 py-3.5 text-left text-xs font-semibold text-gray-700">
+                  Action
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-200">
+              {paginatedBookings.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="px-4 py-8 text-center text-gray-500 text-sm">
+                    No bookings found
+                  </td>
+                </tr>
+              ) : (
+                paginatedBookings.map((b) => {
+                  const payment = b.payments[0];
+                  const roomBedInfo = b.beds.length > 0
+                    ? `${b.beds[0].bed.bedLabel} (${b.beds[0].gender})`
+                    : b.rooms.map(r => `${r.room.name} (${r.room.type})`).join(", ");
+
+                  return (
+                    <tr key={b.id} className="hover:bg-gray-50 transition-colors">
+                      <td className="px-4 py-3.5 text-sm text-gray-900">
+                        {b.id.substring(0, 8).toUpperCase()}
+                      </td>
+                      <td className="px-4 py-3.5 text-sm text-gray-900">
+                        {b.user.name}
+                      </td>
+                      <td className="px-4 py-3.5 text-sm text-gray-900">
+                        {b.bungalow.name}
+                      </td>
+                      <td className="px-4 py-3.5 text-sm text-gray-900">
+                        {roomBedInfo}
+                      </td>
+                      <td className="px-4 py-3.5 text-sm text-gray-900">
+                        {new Date(b.checkInDate).toLocaleDateString('en-CA')}
+                      </td>
+                      <td className="px-4 py-3.5 text-sm text-gray-900">
+                        {new Date(b.checkOutDate).toLocaleDateString('en-CA')}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        {payment ? (
+                          <span className={`inline-flex px-2.5 py-1 text-xs font-medium rounded-md ${getPaymentBadgeColor(payment.status)}`}>
+                            {payment.status === "VERIFIED" ? "Paid" : payment.status === "NOT_VERIFIED" ? "Not Paid" : "Pending"}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-gray-400">N/A</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <span className={`inline-flex px-2.5 py-1 text-xs font-medium rounded-md ${getStatusBadgeColor(b.status)}`}>
+                          {b.status === "PENDING_ADMIN" ? "Pending" : b.status === "APPROVED" ? "Approved" : b.status === "REJECTED" ? "Rejected" : b.status}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => handleAction(b.id, "APPROVE")}
+                            disabled={loadingId === b.id}
+                            className="p-1.5 hover:bg-gray-100 rounded-full transition-colors disabled:opacity-50"
+                            title="View details"
+                          >
+                            <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                            </svg>
+                          </button>
+                          {b.status === "PENDING_ADMIN" && (
+                            <button
+                              onClick={() => handleAction(b.id, "APPROVE")}
+                              disabled={loadingId === b.id}
+                              className="px-3.5 py-1.5 bg-green-600 text-white text-xs font-medium rounded-md hover:bg-green-700 transition-colors disabled:opacity-50"
+                            >
+                              Approve
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Pagination */}
+        <div className="flex items-center justify-between px-6 py-4 border-t border-gray-200 bg-white">
+          <div className="text-sm text-gray-600">
+            Showing {Math.min((currentPage - 1) * itemsPerPage + 1, filteredBookings.length)} to {Math.min(currentPage * itemsPerPage, filteredBookings.length)} of {filteredBookings.length} results
+          </div>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+              disabled={currentPage === 1}
+              className="p-1.5 rounded hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            >
+              <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+              </svg>
+            </button>
+            
+            {Array.from({ length: Math.min(10, totalPages) }, (_, i) => {
+              let pageNum;
+              if (totalPages <= 10) {
+                pageNum = i + 1;
+              } else if (currentPage <= 5) {
+                pageNum = i + 1;
+              } else if (currentPage >= totalPages - 4) {
+                pageNum = totalPages - 9 + i;
+              } else {
+                pageNum = currentPage - 4 + i;
+              }
+              
+              if (pageNum < 1 || pageNum > totalPages) return null;
+              
+              return (
+                <button
+                  key={pageNum}
+                  onClick={() => setCurrentPage(pageNum)}
+                  className={`min-w-[32px] h-8 px-2 rounded text-sm font-medium transition-colors ${
+                    currentPage === pageNum
+                      ? "bg-purple-600 text-white"
+                      : "hover:bg-gray-100 text-gray-700"
+                  }`}
+                >
+                  {pageNum}
+                </button>
+              );
+            })}
+            
+            {totalPages > 10 && currentPage < totalPages - 4 && (
+              <span className="px-1 text-gray-400">...</span>
             )}
-
-            {/* Documents Section */}
-            <div className="grid gap-4 md:grid-cols-2 mb-4">
-              <div className="bg-gray-50 rounded p-4">
-                <p className="text-sm font-semibold text-gray-900 mb-2">
-                  Approval Form (Head of Dept)
-                </p>
-                {approvalDoc ? (
-                  <a
-                    href={approvalDoc.file.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-sm text-blue-600 hover:text-blue-800 underline font-medium"
-                  >
-                    View approval form
-                  </a>
-                ) : (
-                  <p className="text-sm text-gray-500 italic">
-                    No approval form attached.
-                  </p>
-                )}
-              </div>
-
-              <div className="bg-gray-50 rounded p-4">
-                <p className="text-sm font-semibold text-gray-900 mb-2">
-                  Payment Slip
-                </p>
-                {payment ? (
-                  payment.slipFile.mimeType.startsWith("image/") ? (
-                    <a
-                      href={payment.slipFile.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-sm text-blue-600 hover:text-blue-800 underline font-medium"
-                    >
-                      View slip document
-                    </a>
-                  ) : (
-                    <a
-                      href={payment.slipFile.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-sm text-blue-600 hover:text-blue-800 underline font-medium"
-                    >
-                      View slip document
-                    </a>
-                  )
-                ) : (
-                  <p className="text-sm text-gray-500 italic">
-                    No payment slip found.
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {/* Actions */}
-            <div className="flex gap-3 pt-4 border-t">
-              <button
-                type="button"
-                disabled={loadingId === b.id}
-                onClick={() => handleAction(b.id, "APPROVE")}
-                className="flex-1 px-4 py-2 rounded-lg bg-green-600 text-white font-medium text-sm hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            
+            <button
+              onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+              disabled={currentPage === totalPages}
+              className="p-1.5 rounded hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            >
+              <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+            
+            <div className="flex items-center gap-2 ml-4 pl-4 border-l border-gray-200">
+              <span className="text-sm text-gray-600">Results per page:</span>
+              <select
+                value={itemsPerPage}
+                onChange={(e) => {
+                  setItemsPerPage(Number(e.target.value));
+                  setCurrentPage(1);
+                }}
+                className="px-3 py-1.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white cursor-pointer"
               >
-                {loadingId === b.id ? "Processing..." : "Approve"}
-              </button>
-              <button
-                type="button"
-                disabled={loadingId === b.id}
-                onClick={() => handleAction(b.id, "REJECT")}
-                className="flex-1 px-4 py-2 rounded-lg bg-red-600 text-white font-medium text-sm hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-              >
-                {loadingId === b.id ? "Processing..." : "Reject"}
-              </button>
+                <option value={10}>10</option>
+                <option value={25}>25</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
+              </select>
             </div>
           </div>
-        );
-      })}
+        </div>
+      </div>
     </div>
   );
 }
