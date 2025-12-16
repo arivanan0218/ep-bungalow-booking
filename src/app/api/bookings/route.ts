@@ -84,13 +84,12 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Temporarily disabled for Vercel deployment - file uploads not supported
-  // if (!approvalFileId || !slipFileId) {
-  //   return NextResponse.json(
-  //     { error: "Approval form and payment slip are required" },
-  //     { status: 400 }
-  //   );
-  // }
+  if (!approvalFileId || !slipFileId) {
+    return NextResponse.json(
+      { error: "Approval form and payment slip are required" },
+      { status: 400 }
+    );
+  }
 
   const numericAmount = parseFloat(amount);
   if (isNaN(numericAmount) || numericAmount <= 0) {

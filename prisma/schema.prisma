@@ -51,11 +51,15 @@ model User {
 }
 
 model Bungalow {
-  id          String    @id @default(uuid())
-  name        String
-  location    String?
-  description String?
-  isActive    Boolean   @default(true)
+  id            String    @id @default(uuid())
+  name          String
+  location      String?
+  googleMapLink String?
+  facilities    String?
+  bungalowType  String?
+  description   String?
+  coverImage    String?
+  isActive      Boolean   @default(true)
 
   rooms       Room[]
   bookings    Booking[]

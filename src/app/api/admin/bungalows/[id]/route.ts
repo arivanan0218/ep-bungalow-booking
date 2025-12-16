@@ -17,13 +17,20 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
 
   const { id: bungalowId } = await params;
   const body = await req.json().catch(() => null);
-  const { isActive } = body || {};
+  const { isActive, name, location, googleMapLink, facilities, bungalowType, description, coverImage } = body || {};
 
   try {
     const bungalow = await prisma.bungalow.update({
       where: { id: bungalowId },
       data: {
         ...(typeof isActive === "boolean" ? { isActive } : {}),
+        ...(name ? { name } : {}),
+        ...(location !== undefined ? { location } : {}),
+        ...(googleMapLink !== undefined ? { googleMapLink } : {}),
+        ...(facilities !== undefined ? { facilities } : {}),
+        ...(bungalowType !== undefined ? { bungalowType } : {}),
+        ...(description !== undefined ? { description } : {}),
+        ...(coverImage !== undefined ? { coverImage } : {}),
       },
     });
 

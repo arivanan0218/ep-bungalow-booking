@@ -14,7 +14,11 @@ type Bungalow = {
   id: string;
   name: string;
   location: string | null;
+  googleMapLink: string | null;
+  facilities: string | null;
+  bungalowType: string | null;
   description: string | null;
+  coverImage: string | null;
   rooms: Room[];
 };
 

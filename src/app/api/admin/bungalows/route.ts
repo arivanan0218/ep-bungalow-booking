@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json().catch(() => null);
-  const { name, location, description } = body || {};
+  const { name, location, googleMapLink, facilities, bungalowType, description, coverImage } = body || {};
 
   if (!name || typeof name !== "string") {
     return NextResponse.json({ error: "Name is required" }, { status: 400 });
@@ -23,16 +23,28 @@ export async function POST(req: NextRequest) {
       data: {
         name,
         location: location || null,
+        googleMapLink: googleMapLink || null,
+        facilities: facilities || null,
+        bungalowType: bungalowType || null,
         description: description || null,
+        coverImage: coverImage || null,
         isActive: true,
       },
     });
 
     return NextResponse.json({ bungalow });
   } catch (err: any) {
-    console.error(err);
+    console.error("Error creating bungalow:", err);
+    console.error("Error details:", {
+      message: err.message,
+      code: err.code,
+      meta: err.meta,
+    });
     return NextResponse.json(
-      { error: "Failed to create bungalow" },
+      { 
+        error: "Failed to create bungalow",
+        details: err.message 
+      },
       { status: 500 }
     );
   }

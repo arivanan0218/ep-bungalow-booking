@@ -51,9 +51,8 @@ export default function NewBookingClient({
   const [guests, setGuests] = useState<Guest[]>([
     { name: "", relationship: "", nic: "" },
   ]);
-  // Temporarily disabled for Vercel deployment - file uploads not supported
-  // const [approvalFile, setApprovalFile] = useState<File | null>(null);
-  // const [slipFile, setSlipFile] = useState<File | null>(null);
+  const [approvalFile, setApprovalFile] = useState<File | null>(null);
+  const [slipFile, setSlipFile] = useState<File | null>(null);
   const [dormGender, setDormGender] = useState<"MALE" | "FEMALE" | "">("");
   const [dormBedCount, setDormBedCount] = useState<string>("1");
   const [loading, setLoading] = useState(false);
@@ -102,9 +101,8 @@ export default function NewBookingClient({
     if (!bungalowId) return "Please select a bungalow.";
     if (selectedRoomIds.length === 0) return "Please select at least one room.";
     if (!amount) return "Please enter the reservation amount.";
-    // File upload validation temporarily disabled for Vercel deployment
-    // if (!approvalFile) return "Please upload approval document.";
-    // if (!slipFile) return "Please upload payment slip.";
+    if (!approvalFile) return "Please upload approval document.";
+    if (!slipFile) return "Please upload payment slip.";
 
     const dormRoom = currentBungalow?.rooms.find((r) => r.isDorm);
     const dormSelected = dormRoom && selectedRoomIds.includes(dormRoom.id);
@@ -113,23 +111,22 @@ export default function NewBookingClient({
     return null;
   }
 
-  // Temporarily disabled for Vercel deployment - file uploads not supported
-  // async function uploadFile(file: File) {
-  //   const formData = new FormData();
-  //   formData.append("file", file);
+  async function uploadFile(file: File) {
+    const formData = new FormData();
+    formData.append("file", file);
 
-  //   const res = await fetch("/api/upload", {
-  //     method: "POST",
-  //     body: formData,
-  //   });
+    const res = await fetch("/api/upload", {
+      method: "POST",
+      body: formData,
+    });
 
-  //   if (!res.ok) {
-  //     throw new Error("File upload failed");
-  //   }
+    if (!res.ok) {
+      throw new Error("File upload failed");
+    }
 
-  //   const data = await res.json();
-  //   return data.fileId as string;
-  // }
+    const data = await res.json();
+    return data.fileId as string;
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -146,23 +143,20 @@ export default function NewBookingClient({
       return;
     }
 
-    // File upload temporarily disabled for Vercel deployment
-    // if (!approvalFile || !slipFile) {
-    //   showToast("error", "Please upload both approval document and payment slip.");
-    //   return;
-    // }
+    if (!approvalFile || !slipFile) {
+      showToast("error", "Please upload both approval document and payment slip.");
+      return;
+    }
 
-    // const approval = approvalFile;
-    // const slip = slipFile;
+    const approval = approvalFile;
+    const slip = slipFile;
 
     setLoading(true);
 
     try {
-      // 1) Upload files - temporarily disabled for Vercel deployment
-      // const approvalFileId = await uploadFile(approval);
-      // const slipFileId = await uploadFile(slip);
-      const approvalFileId = null; // Placeholder
-      const slipFileId = null; // Placeholder
+      // 1) Upload files
+      const approvalFileId = await uploadFile(approval);
+      const slipFileId = await uploadFile(slip);
 
       // 2) Prepare guests
       const filteredGuests = guests.filter(
@@ -446,9 +440,6 @@ export default function NewBookingClient({
         </button>
       </section>
 
-      {/* Files - Temporarily disabled for Vercel deployment */}
-      {/* TODO: Re-enable after migrating to external storage (Vercel Blob, Cloudinary, S3) */}
-      {/*
       <section className="space-y-3">
         <h2 className="text-lg font-semibold text-gray-900">Required Documents</h2>
 
@@ -463,9 +454,10 @@ export default function NewBookingClient({
               setApprovalFile(e.target.files ? e.target.files[0] : null)
             }
             className="text-sm text-gray-700"
+            required
           />
           <p className="text-xs text-gray-500 mt-1">
-            Choose file (no file chosen)
+            {approvalFile ? approvalFile.name : "Choose file (no file chosen)"}
           </p>
         </div>
 
@@ -480,13 +472,13 @@ export default function NewBookingClient({
               setSlipFile(e.target.files ? e.target.files[0] : null)
             }
             className="text-sm text-gray-700"
+            required
           />
           <p className="text-xs text-gray-500 mt-1">
-            Choose file (no file chosen)
+            {slipFile ? slipFile.name : "Choose file (no file chosen)"}
           </p>
         </div>
       </section>
-      */}
 
         <div className="pt-4 flex gap-3">
           <button

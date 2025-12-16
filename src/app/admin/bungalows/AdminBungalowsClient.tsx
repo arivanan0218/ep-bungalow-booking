@@ -11,7 +11,11 @@ interface Bungalow {
   id: string;
   name: string;
   location: string | null;
+  googleMapLink: string | null;
+  facilities: string | null;
+  bungalowType: string | null;
   description: string | null;
+  coverImage: string | null;
   isActive: boolean;
   rooms?: any[];
 }
@@ -32,16 +36,11 @@ export default function AdminBungalowsClient({
 }) {
   const router = useRouter();
   const { showToast } = useToast();
-  const [bungalows, setBungalows] = useState<Bungalow[]>(initialBungalows);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "open" | "closed">("all");
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [name, setName] = useState("");
-  const [location, setLocation] = useState("");
-  const [description, setDescription] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
-  const filteredBungalows = bungalows.filter((b) => {
+  const filteredBungalows = initialBungalows.filter((b) => {
     const matchesSearch = b.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       (b.location && b.location.toLowerCase().includes(searchTerm.toLowerCase()));
     
@@ -53,36 +52,6 @@ export default function AdminBungalowsClient({
     return matchesSearch && matchesStatus;
   });
 
-  const handleAddBungalow = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-
-    try {
-      const res = await fetch("/api/admin/bungalows", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, location, description }),
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        setBungalows([...bungalows, data.bungalow]);
-        setShowAddModal(false);
-        setName("");
-        setLocation("");
-        setDescription("");
-        showToast("success", "Bungalow added successfully!");
-        router.refresh();
-      } else {
-        const data = await res.json();
-        showToast("error", data.error || "Failed to add bungalow");
-      }
-    } catch (error: any) {
-      showToast("error", error.message || "Something went wrong");
-    } finally {
-      setSaving(false);
-    }
-  };
 
 
   return (
@@ -95,7 +64,7 @@ export default function AdminBungalowsClient({
             <p className="text-gray-500 text-sm">Create, update, activate, deactivate, and manage all bungalow details.</p>
           </div>
           <button
-            onClick={() => setShowAddModal(true)}
+            onClick={() => router.push("/admin/bungalows/new")}
             className="px-5 py-2.5 bg-purple-600 text-white rounded-lg font-medium hover:bg-purple-700 transition flex items-center space-x-2 shadow-sm"
           >
             <span className="text-lg">+</span>
@@ -144,7 +113,7 @@ export default function AdminBungalowsClient({
           >
             <div className="relative h-56 bg-gray-200">
               <img
-                src="https://images.unsplash.com/photo-1564013799919-ab600027ffc6?w=400&h=300&fit=crop"
+                src={bungalow.coverImage || "https://images.unsplash.com/photo-1564013799919-ab600027ffc6?w=400&h=300&fit=crop"}
                 alt={bungalow.name}
                 className="w-full h-full object-cover"
               />
@@ -157,18 +126,106 @@ export default function AdminBungalowsClient({
                   {bungalow.isActive ? "Open" : "Closed"}
                 </span>
               </div>
-              <button 
-                onClick={(e) => {
-                  e.stopPropagation();
-                }}
-                className="absolute top-3 right-3 w-8 h-8 bg-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-md hover:shadow-lg"
-              >
-                <svg className="w-4 h-4 text-gray-700" fill="currentColor" viewBox="0 0 24 24">
-                  <circle cx="12" cy="5" r="1.5"/>
-                  <circle cx="12" cy="12" r="1.5"/>
-                  <circle cx="12" cy="19" r="1.5"/>
-                </svg>
-              </button>
+              <div className="absolute top-3 right-3">
+                <button 
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setOpenMenuId(openMenuId === bungalow.id ? null : bungalow.id);
+                  }}
+                  className="w-8 h-8 bg-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-md hover:shadow-lg"
+                >
+                  <svg className="w-4 h-4 text-gray-700" fill="currentColor" viewBox="0 0 24 24">
+                    <circle cx="12" cy="5" r="1.5"/>
+                    <circle cx="12" cy="12" r="1.5"/>
+                    <circle cx="12" cy="19" r="1.5"/>
+                  </svg>
+                </button>
+                {openMenuId === bungalow.id && (
+                  <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-xl border border-gray-200 py-2 z-50">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setOpenMenuId(null);
+                        router.push(`/admin/bungalows/${bungalow.id}/view`);
+                      }}
+                      className="w-full px-4 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-3"
+                    >
+                      <svg className="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                      </svg>
+                      View
+                    </button>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setOpenMenuId(null);
+                        router.push(`/admin/bungalows/${bungalow.id}/edit`);
+                      }}
+                      className="w-full px-4 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-3"
+                    >
+                      <svg className="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                      </svg>
+                      Edit
+                    </button>
+                    <button
+                      onClick={async (e) => {
+                        e.stopPropagation();
+                        setOpenMenuId(null);
+                        try {
+                          const res = await fetch(`/api/admin/bungalows/${bungalow.id}`, {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ isActive: !bungalow.isActive }),
+                          });
+                          if (res.ok) {
+                            showToast("success", `Bungalow ${bungalow.isActive ? "closed" : "opened"} successfully`);
+                            router.refresh();
+                          } else {
+                            showToast("error", "Failed to update bungalow status");
+                          }
+                        } catch (error) {
+                          showToast("error", "Something went wrong");
+                        }
+                      }}
+                      className="w-full px-4 py-2.5 text-left text-sm text-red-600 hover:bg-gray-50 flex items-center gap-3"
+                    >
+                      <svg className="w-5 h-5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                      </svg>
+                      Close
+                    </button>
+                    <button
+                      onClick={async (e) => {
+                        e.stopPropagation();
+                        setOpenMenuId(null);
+                        if (confirm(`Are you sure you want to remove ${bungalow.name}?`)) {
+                          try {
+                            const res = await fetch(`/api/admin/bungalows/${bungalow.id}`, {
+                              method: "DELETE",
+                            });
+                            if (res.ok) {
+                              showToast("success", "Bungalow removed successfully");
+                              router.refresh();
+                            } else {
+                              showToast("error", "Failed to remove bungalow");
+                            }
+                          } catch (error) {
+                            showToast("error", "Something went wrong");
+                          }
+                        }
+                      }}
+                      className="w-full px-4 py-2.5 text-left text-sm text-red-600 hover:bg-gray-50 flex items-center gap-3"
+                    >
+                      <svg className="w-5 h-5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      </svg>
+                      Remove
+                    </button>
+                  </div>
+                )}
+              </div>
               <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 via-black/40 to-transparent p-4 pt-10">
                 <h3 className="font-bold text-white text-base tracking-wide leading-tight">{bungalow.name.toUpperCase()}</h3>
                 <p className="text-xs text-white/95 mt-1">CIRCUIT BUNGALOW</p>
@@ -193,61 +250,6 @@ export default function AdminBungalowsClient({
             <p className="text-gray-500">No bungalows found</p>
           </div>
         )}
-
-      {/* Add Bungalow Modal */}
-      {showAddModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg p-6 max-w-md w-full">
-            <h2 className="text-xl font-bold mb-4">Add New Bungalow</h2>
-            <form onSubmit={handleAddBungalow} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium mb-1">Name</label>
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full border rounded-lg px-3 py-2"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Location</label>
-                <input
-                  type="text"
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                  className="w-full border rounded-lg px-3 py-2"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Description</label>
-                <textarea
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="w-full border rounded-lg px-3 py-2"
-                  rows={3}
-                />
-              </div>
-              <div className="flex space-x-3">
-                <button
-                  type="button"
-                  onClick={() => setShowAddModal(false)}
-                  className="flex-1 px-4 py-2 border rounded-lg hover:bg-gray-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="flex-1 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50"
-                >
-                  {saving ? "Adding..." : "Add"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
