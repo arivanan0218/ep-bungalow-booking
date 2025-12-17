@@ -3,6 +3,8 @@ import { getServerAuthSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import AdminUsersClient from "./AdminUsersClient";
 
+export const revalidate = 30;
+
 export default async function AdminUsersPage() {
   const session = await getServerAuthSession();
 

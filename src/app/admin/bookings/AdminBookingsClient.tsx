@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { useRouter } from "next/navigation";
 
 type RoomInfo = {
   room: {
@@ -69,6 +70,7 @@ export default function AdminBookingsClient({
 }: {
   bookings: BookingItem[];
 }) {
+  const router = useRouter();
   const [bookings, setBookings] = useState<BookingItem[]>(initialBookings);
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -414,7 +416,7 @@ export default function AdminBookingsClient({
                       <td className="px-4 py-3.5">
                         <div className="flex items-center gap-2">
                           <button
-                            onClick={() => window.location.href = `/admin/bookings/${b.id}`}
+                            onClick={() => router.push(`/admin/bookings/${b.id}`)}
                             className="p-1.5 hover:bg-gray-100 rounded-full transition-colors"
                             title="View details"
                           >

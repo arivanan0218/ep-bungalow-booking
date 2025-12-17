@@ -2,7 +2,20 @@
 import { redirect } from "next/navigation";
 import { getServerAuthSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import AdminBookingsClient from "./AdminBookingsClient";
+import { Suspense } from "react";
+import dynamic from "next/dynamic";
+
+const AdminBookingsClient = dynamic(() => import("./AdminBookingsClient"), {
+  loading: () => (
+    <div className="p-6">
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="text-gray-500">Loading bookings...</div>
+      </div>
+    </div>
+  ),
+});
+
+export const revalidate = 20;
 
 export default async function AdminBookingsPage() {
   const session = await getServerAuthSession();
@@ -12,33 +25,73 @@ export default async function AdminBookingsPage() {
   }
 
   const bookings = await prisma.booking.findMany({
-    include: {
-      user: true,
-      bungalow: true,
+    select: {
+      id: true,
+      status: true,
+      createdAt: true,
+      checkInDate: true,
+      checkOutDate: true,
+      user: {
+        select: { name: true, email: true },
+      },
+      bungalow: {
+        select: { name: true },
+      },
       rooms: {
-        include: { room: true },
+        select: {
+          room: {
+            select: { id: true, name: true, type: true },
+          },
+        },
       },
       beds: {
-        include: { bed: true },
+        select: {
+          id: true,
+          bedId: true,
+          gender: true,
+          bed: {
+            select: { bedLabel: true },
+          },
+        },
       },
-      guests: true,
+      guests: {
+        select: { id: true, name: true, relationship: true, nic: true },
+      },
       payments: {
-        include: {
-          slipFile: true,
+        select: {
+          id: true,
+          amount: true,
+          status: true,
+          slipFile: {
+            select: { url: true, mimeType: true },
+          },
         },
       },
       documents: {
-        include: { file: true },
+        select: {
+          id: true,
+          type: true,
+          file: {
+            select: { url: true, mimeType: true },
+          },
+        },
       },
     },
     orderBy: { createdAt: "desc" },
+    take: 100,
   });
 
   const plain = JSON.parse(JSON.stringify(bookings));
 
   return (
     <div className="p-6">
-      <AdminBookingsClient bookings={plain} />
+      <Suspense fallback={
+        <div className="flex items-center justify-center min-h-[400px]">
+          <div className="text-gray-500">Loading...</div>
+        </div>
+      }>
+        <AdminBookingsClient bookings={plain} />
+      </Suspense>
     </div>
   );
 }

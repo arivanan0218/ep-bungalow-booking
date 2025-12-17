@@ -42,9 +42,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }
 
   if (!session || (session.user as any).role !== "ADMIN") {
-    if (typeof window !== "undefined") {
-      window.location.href = "/login";
-    }
+    redirect("/login");
     return null;
   }
 

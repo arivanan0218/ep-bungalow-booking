@@ -4,6 +4,8 @@ import { getServerAuthSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import AdminRoomsClient from "./AdminRoomsClient";
 
+export const revalidate = 30;
+
 export default async function AdminRoomsPage() {
   const session = await getServerAuthSession();
 
@@ -12,8 +14,16 @@ export default async function AdminRoomsPage() {
   }
 
   const rooms = await prisma.room.findMany({
-    include: {
-      bungalow: true,
+    select: {
+      id: true,
+      name: true,
+      type: true,
+      capacity: true,
+      isDorm: true,
+      isActive: true,
+      bungalow: {
+        select: { id: true, name: true },
+      },
     },
     orderBy: [
       { bungalow: { name: "asc" } },

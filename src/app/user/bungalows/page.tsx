@@ -3,6 +3,8 @@ import { getServerAuthSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import UserBungalowsClient from "./UserBungalowsClient";
 
+export const revalidate = 30;
+
 export default async function UserBungalowsPage() {
   const session = await getServerAuthSession();
 
@@ -12,8 +14,24 @@ export default async function UserBungalowsPage() {
 
   const bungalows = await prisma.bungalow.findMany({
     where: { isActive: true },
-    include: {
-      rooms: true,
+    select: {
+      id: true,
+      name: true,
+      location: true,
+      description: true,
+      coverImage: true,
+      facilities: true,
+      bungalowType: true,
+      rooms: {
+        select: {
+          id: true,
+          name: true,
+          type: true,
+          capacity: true,
+          isActive: true,
+        },
+        where: { isActive: true },
+      },
     },
     orderBy: { name: "asc" },
   });

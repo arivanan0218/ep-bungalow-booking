@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import BungalowCard from "@/components/BungalowCard";
 import SearchBar from "@/components/SearchBar";
 import StatusFilter from "@/components/StatusFilter";
@@ -112,10 +113,14 @@ export default function AdminBungalowsClient({
             className="bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-lg transition-shadow duration-200 group cursor-pointer"
           >
             <div className="relative h-56 bg-gray-200">
-              <img
+              <Image
                 src={bungalow.coverImage || "https://images.unsplash.com/photo-1564013799919-ab600027ffc6?w=400&h=300&fit=crop"}
                 alt={bungalow.name}
-                className="w-full h-full object-cover"
+                fill
+                sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 25vw"
+                className="object-cover"
+                loading="lazy"
+                quality={75}
               />
               <div className="absolute top-3 left-3">
                 <span className={`px-3 py-1 rounded-full text-xs font-semibold ${

@@ -17,6 +17,7 @@ export default function AddDormClient({ bungalow }: { bungalow: Bungalow }) {
   const [bathroomType, setBathroomType] = useState("");
   const [facilities, setFacilities] = useState<string[]>([]);
   const [totalBeds, setTotalBeds] = useState("");
+  const [bedLabels, setBedLabels] = useState<string[]>([]);
   const [roomPhotos, setRoomPhotos] = useState<File[]>([]);
   const [photoPreviews, setPhotoPreviews] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
@@ -82,6 +83,7 @@ export default function AddDormClient({ bungalow }: { bungalow: Bungalow }) {
           capacity: parseInt(totalBeds) || 0,
           photos: photoUrls,
           isDorm: true,
+          bedLabels: bedLabels.filter(label => label.trim() !== ""),
         }),
       });
 
@@ -183,8 +185,26 @@ export default function AddDormClient({ bungalow }: { bungalow: Bungalow }) {
               </div>
             </div>
 
-            {/* Row 2: Facilities, Total Beds */}
+            {/* Row 2: Total Beds, Facilities */}
             <div className="grid grid-cols-2 gap-4 mb-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Total Beds</label>
+                <input
+                  type="number"
+                  value={totalBeds}
+                  onChange={(e) => {
+                    const count = parseInt(e.target.value) || 0;
+                    setTotalBeds(e.target.value);
+                    // Auto-generate bed labels
+                    const labels = Array.from({ length: count }, (_, i) => `Bed ${i + 1}`);
+                    setBedLabels(labels);
+                  }}
+                  placeholder="Enter total beds"
+                  min="1"
+                  className="w-full border border-gray-300 rounded-lg px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white text-gray-900 placeholder:text-gray-400"
+                  required
+                />
+              </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Facilities</label>
                 <div className="relative">
@@ -226,19 +246,35 @@ export default function AddDormClient({ bungalow }: { bungalow: Bungalow }) {
                   )}
                 </div>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Total Beds</label>
-                <input
-                  type="number"
-                  value={totalBeds}
-                  onChange={(e) => setTotalBeds(e.target.value)}
-                  placeholder="Enter total bed count"
-                  min="0"
-                  className="w-full border border-gray-300 rounded-lg px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white text-gray-900 placeholder:text-gray-400"
-                  required
-                />
-              </div>
             </div>
+
+            {/* Bed Labels Section */}
+            {parseInt(totalBeds) > 0 && bedLabels.length > 0 && (
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Bed Labels (Individual bed names for booking)
+                </label>
+                <div className="grid grid-cols-4 gap-3">
+                  {bedLabels.map((label, index) => (
+                    <input
+                      key={index}
+                      type="text"
+                      value={label}
+                      onChange={(e) => {
+                        const newLabels = [...bedLabels];
+                        newLabels[index] = e.target.value;
+                        setBedLabels(newLabels);
+                      }}
+                      placeholder={`Bed ${index + 1}`}
+                      className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white text-gray-900"
+                    />
+                  ))}
+                </div>
+                <p className="text-xs text-gray-500 mt-2">
+                  💡 Each bed will be individually bookable with gender-based allocation (like Dehiwala system)
+                </p>
+              </div>
+            )}
 
             {/* Room Photos */}
             <div>
@@ -286,6 +322,24 @@ export default function AddDormClient({ bungalow }: { bungalow: Bungalow }) {
             </div>
           </div>
         </form>
+
+        {/* Info Box */}
+        <div className="mt-6 bg-blue-50 border border-blue-200 rounded-lg p-4">
+          <div className="flex gap-3">
+            <svg className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <div>
+              <h4 className="text-sm font-semibold text-blue-900 mb-1">Dorm Booking System</h4>
+              <ul className="text-xs text-blue-800 space-y-1">
+                <li>• Each bed can be booked individually by users</li>
+                <li>• Gender-based allocation: Once a bed is booked for a gender, the entire dorm is locked to that gender for those dates</li>
+                <li>• Users must select gender (Male/Female) when booking dorm beds</li>
+                <li>• System prevents mixed-gender bookings in the same dorm for overlapping dates</li>
+              </ul>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );

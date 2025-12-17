@@ -16,7 +16,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
   const { id: bungalowId } = await params;
   const body = await req.json().catch(() => null);
-  const { name, type, bathroomType, facilities, totalBeds, capacity, photos } = body || {};
+  const { name, type, bathroomType, facilities, totalBeds, capacity, photos, bedLabels, isDorm } = body || {};
 
   if (!name || typeof name !== "string") {
     return NextResponse.json({ error: "Room name is required" }, { status: 400 });
@@ -27,7 +27,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
   }
 
   try {
-    const isDorm = type === "DORM";
+    const isDormRoom = isDorm === true || type === "DORM";
     
     const room = await prisma.room.create({
       data: {
@@ -35,20 +35,24 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
         name,
         type,
         capacity: capacity || 1,
-        isDorm,
+        isDorm: isDormRoom,
         isActive: true,
       },
     });
 
-    // If it's a dorm and totalBeds is specified, create bed records
-    if (isDorm && totalBeds && totalBeds > 0) {
+    // If it's a dorm and totalBeds is specified, create bed records with custom labels
+    if (isDormRoom && totalBeds && totalBeds > 0) {
       const bedPromises = [];
-      for (let i = 1; i <= totalBeds; i++) {
+      const labels = Array.isArray(bedLabels) && bedLabels.length > 0 
+        ? bedLabels 
+        : Array.from({ length: totalBeds }, (_, i) => `Bed ${i + 1}`);
+      
+      for (let i = 0; i < totalBeds; i++) {
         bedPromises.push(
           prisma.bed.create({
             data: {
               roomId: room.id,
-              bedLabel: `Bed ${i}`,
+              bedLabel: labels[i] || `Bed ${i + 1}`,
               isActive: true,
             },
           })

@@ -1,7 +1,21 @@
 import { redirect } from "next/navigation";
 import { getServerAuthSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import BookingDetailClient from "./BookingDetailClient";
+import { Suspense } from "react";
+import dynamic from "next/dynamic";
+import { DetailsSkeleton } from "@/components/LoadingSkeleton";
+
+const BookingDetailClient = dynamic(() => import("./BookingDetailClient"), {
+  loading: () => (
+    <div className="min-h-screen bg-gray-50 p-6">
+      <div className="max-w-6xl mx-auto">
+        <DetailsSkeleton />
+      </div>
+    </div>
+  ),
+});
+
+export const revalidate = 30;
 
 export default async function BookingDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await getServerAuthSession();
@@ -15,22 +29,48 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
     include: {
-      user: true,
-      bungalow: true,
-      rooms: {
-        include: { room: true },
-      },
-      beds: {
-        include: { bed: true },
-      },
-      guests: true,
-      payments: {
-        include: {
-          slipFile: true,
+      user: {
+        select: {
+          name: true,
+          email: true,
         },
       },
+      bungalow: {
+        select: { name: true },
+      },
+      rooms: {
+        include: {
+          room: {
+            select: { id: true, name: true, type: true },
+          },
+        },
+      },
+      beds: {
+        include: {
+          bed: {
+            select: { bedLabel: true },
+          },
+        },
+        select: { id: true, bedId: true, gender: true },
+      },
+      guests: {
+        select: { id: true, name: true, relationship: true, nic: true },
+      },
+      payments: {
+        include: {
+          slipFile: {
+            select: { url: true, mimeType: true },
+          },
+        },
+        select: { id: true, amount: true, status: true },
+      },
       documents: {
-        include: { file: true },
+        include: {
+          file: {
+            select: { url: true, mimeType: true },
+          },
+        },
+        select: { id: true, type: true },
       },
     },
   });
@@ -39,5 +79,15 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
     redirect("/admin/bookings");
   }
 
-  return <BookingDetailClient booking={JSON.parse(JSON.stringify(booking))} />;
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-gray-50 p-6">
+        <div className="max-w-6xl mx-auto">
+          <DetailsSkeleton />
+        </div>
+      </div>
+    }>
+      <BookingDetailClient booking={JSON.parse(JSON.stringify(booking))} />
+    </Suspense>
+  );
 }

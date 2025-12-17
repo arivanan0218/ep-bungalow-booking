@@ -3,6 +3,8 @@ import { getServerAuthSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import AdminBlocksClient from "./AdminBlocksClient";
 
+export const revalidate = 30;
+
 export default async function AdminBlocksPage() {
   const session = await getServerAuthSession();
 
@@ -10,20 +12,37 @@ export default async function AdminBlocksPage() {
     redirect("/login");
   }
 
-  const blocks = await prisma.roomBlock.findMany({
-    include: {
-      room: {
-        include: { bungalow: true },
+  const [blocks, rooms] = await Promise.all([
+    prisma.roomBlock.findMany({
+      select: {
+        id: true,
+        startDate: true,
+        endDate: true,
+        reason: true,
+        room: {
+          select: {
+            id: true,
+            name: true,
+            bungalow: {
+              select: { name: true },
+            },
+          },
+        },
       },
-    },
-    orderBy: { startDate: "asc" },
-  });
-
-  const rooms = await prisma.room.findMany({
-    include: { bungalow: true },
-    where: { isActive: true },
-    orderBy: { name: "asc" },
-  });
+      orderBy: { startDate: "asc" },
+    }),
+    prisma.room.findMany({
+      select: {
+        id: true,
+        name: true,
+        bungalow: {
+          select: { id: true, name: true },
+        },
+      },
+      where: { isActive: true },
+      orderBy: { name: "asc" },
+    }),
+  ]);
 
   return (
     <main className="min-h-screen p-8 bg-gray-50">
