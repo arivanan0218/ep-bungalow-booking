@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getServerAuthSession } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { Bungalow } from "@/models";
 import AddDormClient from "./AddDormClient";
 
 export default async function AddDormPage({ params }: { params: Promise<{ id: string }> }) {
@@ -12,9 +12,7 @@ export default async function AddDormPage({ params }: { params: Promise<{ id: st
 
   const { id: bungalowId } = await params;
 
-  const bungalow = await prisma.bungalow.findUnique({
-    where: { id: bungalowId },
-  });
+  const bungalow = await Bungalow.findByPk(bungalowId);
 
   if (!bungalow) {
     redirect("/admin/bungalows");

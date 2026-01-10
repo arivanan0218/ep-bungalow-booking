@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getServerAuthSession } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { Bungalow, Room } from "@/models";
 import BungalowRoomsClient from "./BungalowRoomsClient";
 
 export default async function BungalowRoomsPage({
@@ -16,13 +16,15 @@ export default async function BungalowRoomsPage({
 
   const { id } = await params;
 
-  const bungalow = await prisma.bungalow.findUnique({
-    where: { id },
-    include: {
-      rooms: {
-        orderBy: { name: "asc" },
+  const bungalow = await Bungalow.findByPk(id, {
+    include: [
+      {
+        model: Room,
       },
-    },
+    ],
+    order: [
+      [Room, "name", "ASC"],
+    ],
   });
 
   if (!bungalow) {
