@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getServerAuthSession } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { User, Booking } from "@/models";
 import AdminUsersClient from "./AdminUsersClient";
 
 export const revalidate = 30;
@@ -12,23 +12,28 @@ export default async function AdminUsersPage() {
     redirect("/login");
   }
 
-  const users = await prisma.user.findMany({
+  const users = await User.findAll({
     where: { role: "USER" },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      isLocked: true,
-      createdAt: true,
-      nic: true,
-      designation: true,
-      department: true,
-      _count: {
-        select: { bookings: true },
-      },
+    attributes: {
+      include: [
+        [
+          User.sequelize!.literal(`(
+            SELECT COUNT(*)
+            FROM Bookings AS b
+            WHERE b.userId = User.id
+          )`),
+          "bookingsCount"
+        ]
+      ]
     },
-    orderBy: { createdAt: "desc" },
+    order: [["createdAt", "DESC"]],
   });
+
+  // Re-map to match Prisma's output shape for the client component
+  const plain = JSON.parse(JSON.stringify(users)).map((u: any) => ({
+    ...u,
+    _count: { bookings: parseInt(u.bookingsCount) || 0 }
+  }));
 
   return (
     <main className="min-h-screen p-8 bg-gray-50">
@@ -42,7 +47,7 @@ export default async function AdminUsersPage() {
           </p>
         </div>
 
-        <AdminUsersClient users={JSON.parse(JSON.stringify(users))} />
+        <AdminUsersClient users={plain} />
       </div>
     </main>
   );

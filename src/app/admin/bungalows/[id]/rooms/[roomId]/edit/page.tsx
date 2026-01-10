@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getServerAuthSession } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { Room } from "@/models";
 import EditRoomClient from "./EditRoomClient";
 
 export default async function EditRoomPage({ params }: { params: Promise<{ id: string; roomId: string }> }) {
@@ -12,9 +12,7 @@ export default async function EditRoomPage({ params }: { params: Promise<{ id: s
 
   const { id: bungalowId, roomId } = await params;
 
-  const room = await prisma.room.findUnique({
-    where: { id: roomId },
-  });
+  const room = await Room.findByPk(roomId);
 
   if (!room || room.bungalowId !== bungalowId) {
     redirect(`/admin/bungalows/${bungalowId}`);
