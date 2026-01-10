@@ -261,7 +261,7 @@ export default function AdminBookingsClient({
             type="date"
             value={startDate}
             onChange={(e) => setStartDate(e.target.value)}
-            className="pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white text-gray-900 w-[170px]"
+            className="pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white text-gray-900 w-42.5"
           />
         </div>
         <span className="text-gray-500 text-sm font-medium">to</span>
@@ -273,7 +273,7 @@ export default function AdminBookingsClient({
             type="date"
             value={endDate}
             onChange={(e) => setEndDate(e.target.value)}
-            className="pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white text-gray-900 w-[170px]"
+            className="pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white text-gray-900 w-42.5"
           />
         </div>
         </div>
@@ -300,7 +300,7 @@ export default function AdminBookingsClient({
           <select
             value={selectedBungalow}
             onChange={(e) => setSelectedBungalow(e.target.value)}
-            className="appearance-none pl-4 pr-10 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white text-gray-700 text-sm w-[200px] cursor-pointer"
+            className="appearance-none pl-4 pr-10 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white text-gray-700 text-sm w-50 cursor-pointer"
           >
             <option value="all">Select bungalow</option>
             {bungalows.map(b => (
@@ -317,7 +317,7 @@ export default function AdminBookingsClient({
           <select
             value={selectedRoom}
             onChange={(e) => setSelectedRoom(e.target.value)}
-            className="appearance-none pl-4 pr-10 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white text-gray-700 text-sm w-[180px] cursor-pointer"
+            className="appearance-none pl-4 pr-10 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white text-gray-700 text-sm w-45 cursor-pointer"
           >
             <option value="all">Select room</option>
             {rooms.map(r => (
@@ -487,7 +487,7 @@ export default function AdminBookingsClient({
                 <button
                   key={pageNum}
                   onClick={() => setCurrentPage(pageNum)}
-                  className={`min-w-[32px] h-8 px-2 rounded text-sm font-medium transition-colors ${
+                  className={`min-w-8 h-8 px-2 rounded text-sm font-medium transition-colors ${
                     currentPage === pageNum
                       ? "bg-purple-600 text-white"
                       : "hover:bg-gray-100 text-gray-700"
