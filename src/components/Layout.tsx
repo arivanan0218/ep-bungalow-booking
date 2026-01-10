@@ -76,7 +76,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 <p className="text-xs text-gray-500">{session.user?.email}</p>
               </div>
               <button
-                onClick={() => signOut({ callbackUrl: "/login" })}
+                onClick={() => signOut({ callbackUrl: "/login", redirect: true })}
                 className="px-4 py-2 text-sm bg-red-600 text-white rounded hover:bg-red-700 transition"
               >
                 Logout
@@ -96,11 +96,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`flex items-center space-x-2 px-4 py-3 text-sm font-medium border-b-2 transition whitespace-nowrap ${
-                    isActive
+                  className={`flex items-center space-x-2 px-4 py-3 text-sm font-medium border-b-2 transition whitespace-nowrap ${isActive
                       ? "border-blue-600 text-blue-600"
                       : "border-transparent text-gray-600 hover:text-gray-900 hover:border-gray-300"
-                  }`}
+                    }`}
                 >
                   <span>{item.icon}</span>
                   <span>{item.label}</span>

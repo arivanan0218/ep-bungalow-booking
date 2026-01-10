@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getServerAuthSession } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { Booking, User, Bungalow, Room, BookingRoom, BookingGuest } from "@/models";
+import { Op } from "sequelize";
 import CheckInClient from "./CheckInClient";
 
 export default async function CheckInPage() {
@@ -15,24 +16,25 @@ export default async function CheckInPage() {
   const tomorrow = new Date(today);
   tomorrow.setDate(tomorrow.getDate() + 1);
 
-  const todayBookings = await prisma.booking.findMany({
+  const todayBookings = await Booking.findAll({
     where: {
       status: "APPROVED",
       checkInDate: {
-        gte: today,
-        lt: tomorrow,
+        [Op.gte]: today,
+        [Op.lt]: tomorrow,
       },
       checkedInAt: null,
     },
-    include: {
-      user: true,
-      bungalow: true,
-      rooms: {
-        include: { room: true },
+    include: [
+      { model: User },
+      { model: Bungalow },
+      {
+        model: BookingRoom,
+        include: [{ model: Room }]
       },
-      guests: true,
-    },
-    orderBy: { checkInDate: "asc" },
+      { model: BookingGuest },
+    ],
+    order: [["checkInDate", "ASC"]],
   });
 
   return (

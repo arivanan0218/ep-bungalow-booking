@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getServerAuthSession } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { Notification, Booking, Bungalow } from "@/models";
 import UserDashboardClient from "./UserDashboardClient";
 
 export default async function UserDashboard() {
@@ -12,15 +12,16 @@ export default async function UserDashboard() {
 
   const userId = (session.user as any).id as string;
 
-  const notifications = await prisma.notification.findMany({
+  const notifications = await Notification.findAll({
     where: { userId },
-    orderBy: { createdAt: "desc" },
-    take: 5,
-    include: {
-      booking: {
-        include: { bungalow: true },
+    order: [["createdAt", "DESC"]],
+    limit: 5,
+    include: [
+      {
+        model: Booking,
+        include: [Bungalow],
       },
-    },
+    ],
   });
 
   return (

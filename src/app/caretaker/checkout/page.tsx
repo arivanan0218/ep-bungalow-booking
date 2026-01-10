@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getServerAuthSession } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { Booking, User, Bungalow, Room, BookingRoom } from "@/models";
+import { Op } from "sequelize";
 import CheckOutClient from "./CheckOutClient";
 
 export default async function CheckOutPage() {
@@ -10,20 +11,21 @@ export default async function CheckOutPage() {
     redirect("/login");
   }
 
-  const checkedInBookings = await prisma.booking.findMany({
+  const checkedInBookings = await Booking.findAll({
     where: {
       status: "APPROVED",
-      checkedInAt: { not: null },
+      checkedInAt: { [Op.not]: null },
       checkedOutAt: null,
     },
-    include: {
-      user: true,
-      bungalow: true,
-      rooms: {
-        include: { room: true },
+    include: [
+      { model: User },
+      { model: Bungalow },
+      {
+        model: BookingRoom,
+        include: [{ model: Room }]
       },
-    },
-    orderBy: { checkedInAt: "desc" },
+    ],
+    order: [["checkedInAt", "DESC"]],
   });
 
   return (
