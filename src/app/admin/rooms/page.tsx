@@ -1,7 +1,7 @@
 // src/app/admin/rooms/page.tsx
 import { redirect } from "next/navigation";
 import { getServerAuthSession } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { Room, Bungalow } from "@/models";
 import AdminRoomsClient from "./AdminRoomsClient";
 
 export const revalidate = 30;
@@ -13,21 +13,16 @@ export default async function AdminRoomsPage() {
     redirect("/login");
   }
 
-  const rooms = await prisma.room.findMany({
-    select: {
-      id: true,
-      name: true,
-      type: true,
-      capacity: true,
-      isDorm: true,
-      isActive: true,
-      bungalow: {
-        select: { id: true, name: true },
+  const rooms = await Room.findAll({
+    include: [
+      {
+        model: Bungalow,
+        attributes: ["id", "name"],
       },
-    },
-    orderBy: [
-      { bungalow: { name: "asc" } },
-      { name: "asc" },
+    ],
+    order: [
+      [Bungalow, "name", "ASC"],
+      ["name", "ASC"],
     ],
   });
 

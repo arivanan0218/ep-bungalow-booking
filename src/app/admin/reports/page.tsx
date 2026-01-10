@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getServerAuthSession } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { Booking, Payment, Bungalow, User } from "@/models";
 import AdminReportsClient from "./AdminReportsClient";
 
 export default async function AdminReportsPage() {
@@ -10,27 +10,27 @@ export default async function AdminReportsPage() {
     redirect("/login");
   }
 
-  const totalBookings = await prisma.booking.count();
-  const approvedBookings = await prisma.booking.count({
+  const totalBookings = await Booking.count();
+  const approvedBookings = await Booking.count({
     where: { status: "APPROVED" },
   });
-  const pendingBookings = await prisma.booking.count({
+  const pendingBookings = await Booking.count({
     where: { status: "PENDING_ADMIN" },
   });
-  const rejectedBookings = await prisma.booking.count({
+  const rejectedBookings = await Booking.count({
     where: { status: "REJECTED" },
   });
-  const cancelledBookings = await prisma.booking.count({
+  const cancelledBookings = await Booking.count({
     where: { status: "CANCELLED" },
   });
-  const completedBookings = await prisma.booking.count({
+  const completedBookings = await Booking.count({
     where: { status: "COMPLETED" },
   });
-  const noShowBookings = await prisma.booking.count({
+  const noShowBookings = await Booking.count({
     where: { isNoShow: true },
   });
 
-  const payments = await prisma.payment.findMany({
+  const payments = await Payment.findAll({
     where: { status: "VERIFIED" },
   });
 
@@ -39,23 +39,27 @@ export default async function AdminReportsPage() {
     0
   );
 
-  const bookingsByBungalow = await prisma.booking.groupBy({
-    by: ["bungalowId"],
-    _count: true,
+  const bookingsByBungalowRaw = await Booking.findAll({
+    attributes: [
+      "bungalowId",
+      [Booking.sequelize!.fn("COUNT", Booking.sequelize!.col("id")), "count"],
+    ],
+    group: ["bungalowId"],
+    raw: true,
   });
 
-  const bungalows = await prisma.bungalow.findMany({
-    select: { id: true, name: true },
+  const bungalows = await Bungalow.findAll({
+    attributes: ["id", "name"],
   });
 
-  const recentBookings = await prisma.booking.findMany({
-    take: 10,
-    orderBy: { createdAt: "desc" },
-    include: {
-      user: { select: { name: true, email: true } },
-      bungalow: { select: { name: true } },
-      payments: { select: { amount: true, status: true } },
-    },
+  const recentBookings = await Booking.findAll({
+    limit: 10,
+    order: [["createdAt", "DESC"]],
+    include: [
+      { model: User, attributes: ["name", "email"] },
+      { model: Bungalow, attributes: ["name"] },
+      { model: Payment, attributes: ["amount", "status"] },
+    ],
   });
 
   const stats = {
@@ -67,11 +71,11 @@ export default async function AdminReportsPage() {
     completedBookings,
     noShowBookings,
     totalRevenue,
-    bookingsByBungalow: bookingsByBungalow.map((b: any) => ({
+    bookingsByBungalow: (bookingsByBungalowRaw as any).map((b: any) => ({
       bungalowId: b.bungalowId,
       bungalowName:
         bungalows.find((bg: any) => bg.id === b.bungalowId)?.name || "Unknown",
-      count: b._count,
+      count: parseInt(b.count),
     })),
     recentBookings: JSON.parse(JSON.stringify(recentBookings)),
   };

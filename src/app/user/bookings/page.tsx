@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getServerAuthSession } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { Booking, Bungalow, BookingRoom, Room, Payment } from "@/models";
 import UserBookingsClient from "./UserBookingsClient";
 
 export const revalidate = 20;
@@ -14,30 +14,22 @@ export default async function MyBookingsPage() {
 
   const userId = (session.user as any).id as string;
 
-  const bookings = await prisma.booking.findMany({
+  const bookings = await Booking.findAll({
     where: { userId },
-    select: {
-      id: true,
-      status: true,
-      createdAt: true,
-      checkInDate: true,
-      checkOutDate: true,
-      bungalow: {
-        select: { id: true, name: true, location: true },
+    include: [
+      {
+        model: Bungalow,
       },
-      rooms: {
-        select: {
-          room: {
-            select: { id: true, name: true, type: true },
-          },
-        },
+      {
+        model: BookingRoom,
+        include: [Room],
       },
-      payments: {
-        select: { id: true, amount: true, status: true },
+      {
+        model: Payment,
       },
-    },
-    orderBy: { createdAt: "desc" },
-    take: 50,
+    ],
+    order: [["createdAt", "DESC"]],
+    limit: 50,
   });
 
   return (
