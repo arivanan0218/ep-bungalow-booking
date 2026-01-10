@@ -1,6 +1,6 @@
 // src/app/api/admin/bungalows/[id]/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { Bungalow } from "@/models";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 
@@ -20,9 +20,8 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
   const { isActive, name, location, googleMapLink, facilities, bungalowType, description, coverImage } = body || {};
 
   try {
-    const bungalow = await prisma.bungalow.update({
-      where: { id: bungalowId },
-      data: {
+    await Bungalow.update(
+      {
         ...(typeof isActive === "boolean" ? { isActive } : {}),
         ...(name ? { name } : {}),
         ...(location !== undefined ? { location } : {}),
@@ -32,7 +31,10 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
         ...(description !== undefined ? { description } : {}),
         ...(coverImage !== undefined ? { coverImage } : {}),
       },
-    });
+      { where: { id: bungalowId } }
+    );
+
+    const bungalow = await Bungalow.findByPk(bungalowId);
 
     return NextResponse.json({ bungalow });
   } catch (err: any) {

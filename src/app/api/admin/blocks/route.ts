@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { RoomBlock, Room, Bungalow } from "@/models";
 
 export async function GET() {
   const session = await getServerSession(authOptions);
@@ -11,13 +11,14 @@ export async function GET() {
   }
 
   try {
-    const blocks = await prisma.roomBlock.findMany({
-      include: {
-        room: {
-          include: { bungalow: true },
+    const blocks = await RoomBlock.findAll({
+      include: [
+        {
+          model: Room,
+          include: [Bungalow],
         },
-      },
-      orderBy: { startDate: "asc" },
+      ],
+      order: [["startDate", "ASC"]],
     });
 
     return NextResponse.json(blocks);
@@ -58,21 +59,23 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const block = await prisma.roomBlock.create({
-      data: {
-        roomId,
-        startDate: start,
-        endDate: end,
-        reason: reason || "Maintenance",
-      },
-      include: {
-        room: {
-          include: { bungalow: true },
-        },
-      },
+    const block = await RoomBlock.create({
+      roomId,
+      startDate: start,
+      endDate: end,
+      reason: reason || "Maintenance",
     });
 
-    return NextResponse.json(block);
+    const fullBlock = await RoomBlock.findByPk(block.id, {
+      include: [
+        {
+          model: Room,
+          include: [Bungalow],
+        },
+      ],
+    });
+
+    return NextResponse.json(fullBlock);
   } catch (error: any) {
     console.error("Error creating block:", error);
     return NextResponse.json(

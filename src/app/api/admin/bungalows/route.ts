@@ -1,6 +1,6 @@
 // src/app/api/admin/bungalows/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { Bungalow } from "@/models";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 
@@ -19,17 +19,15 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const bungalow = await prisma.bungalow.create({
-      data: {
-        name,
-        location: location || null,
-        googleMapLink: googleMapLink || null,
-        facilities: facilities || null,
-        bungalowType: bungalowType || null,
-        description: description || null,
-        coverImage: coverImage || null,
-        isActive: true,
-      },
+    const bungalow = await Bungalow.create({
+      name,
+      location: location || null,
+      googleMapLink: googleMapLink || null,
+      facilities: facilities || null,
+      bungalowType: bungalowType || null,
+      description: description || null,
+      coverImage: coverImage || null,
+      isActive: true,
     });
 
     return NextResponse.json({ bungalow });
@@ -41,9 +39,9 @@ export async function POST(req: NextRequest) {
       meta: err.meta,
     });
     return NextResponse.json(
-      { 
+      {
         error: "Failed to create bungalow",
-        details: err.message 
+        details: err.message
       },
       { status: 500 }
     );

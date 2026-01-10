@@ -1,8 +1,9 @@
-// src/app/api/admin/bookings/[id]/action/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { Booking, BookingRoom, Notification, User, Bungalow } from "@/models";
+import sequelize from "@/lib/sequelize";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { Op } from "sequelize";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -24,13 +25,12 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
   }
 
   try {
-    const booking = await prisma.booking.findUnique({
-      where: { id: bookingId },
-      include: {
-        user: true,
-        bungalow: true,
-        rooms: true,
-      },
+    const booking = await Booking.findByPk(bookingId, {
+      include: [
+        { model: User },
+        { model: Bungalow },
+        { model: BookingRoom },
+      ],
     });
 
     if (!booking) {
@@ -46,29 +46,28 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
     const start = booking.checkInDate;
     const end = booking.checkOutDate;
-    const roomIds = booking.rooms.map((br: any) => br.roomId);
+    const roomIds = (booking as any).BookingRooms.map((br: any) => br.roomId);
 
-    await prisma.$transaction(async (tx: any) => {
+    await sequelize.transaction(async (t) => {
       if (action === "APPROVE") {
         if (roomIds.length === 0) {
           throw new Error("No rooms attached to booking");
         }
 
         // Conflict check: any other APPROVED booking with overlapping dates & same room?
-        const conflicting = await tx.bookingRoom.findMany({
+        const conflicting = await BookingRoom.findAll({
           where: {
-            roomId: { in: roomIds },
-            booking: {
+            roomId: roomIds,
+          },
+          include: [{
+            model: Booking,
+            where: {
               status: "APPROVED",
-              // overlap condition: start < existingEnd && end > existingStart
-              checkInDate: { lt: end },
-              checkOutDate: { gt: start },
-            },
-          },
-          include: {
-            booking: true,
-            room: true,
-          },
+              checkInDate: { [Op.lt]: end },
+              checkOutDate: { [Op.gt]: start },
+            }
+          }],
+          transaction: t
         });
 
         if (conflicting.length > 0) {
@@ -78,33 +77,29 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
           throw new Error(message);
         }
 
-        await tx.booking.update({
-          where: { id: booking.id },
-          data: { status: "APPROVED" },
-        });
+        await Booking.update(
+          { status: "APPROVED" },
+          { where: { id: booking.id }, transaction: t }
+        );
 
-        await tx.notification.create({
-          data: {
-            userId: booking.userId,
-            bookingId: booking.id,
-            type: "BOOKING_APPROVED",
-            message: `Your booking for ${booking.bungalow.name} has been approved.`,
-          },
-        });
+        await Notification.create({
+          userId: booking.userId,
+          bookingId: booking.id,
+          type: "BOOKING_APPROVED",
+          message: `Your booking for ${(booking as any).Bungalow.name} has been approved.`,
+        }, { transaction: t });
       } else if (action === "REJECT") {
-        await tx.booking.update({
-          where: { id: booking.id },
-          data: { status: "REJECTED" },
-        });
+        await Booking.update(
+          { status: "REJECTED" },
+          { where: { id: booking.id }, transaction: t }
+        );
 
-        await tx.notification.create({
-          data: {
-            userId: booking.userId,
-            bookingId: booking.id,
-            type: "BOOKING_REJECTED",
-            message: `Your booking for ${booking.bungalow.name} has been rejected by admin.`,
-          },
-        });
+        await Notification.create({
+          userId: booking.userId,
+          bookingId: booking.id,
+          type: "BOOKING_REJECTED",
+          message: `Your booking for ${(booking as any).Bungalow.name} has been rejected by admin.`,
+        }, { transaction: t });
       }
     });
 

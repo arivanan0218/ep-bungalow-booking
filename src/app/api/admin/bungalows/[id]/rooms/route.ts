@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { Room, Bed } from "@/models";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 
@@ -28,51 +28,40 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
   try {
     const isDormRoom = isDorm === true || type === "DORM";
-    
-    const room = await prisma.room.create({
-      data: {
-        bungalowId,
-        name,
-        type,
-        capacity: capacity || 1,
-        isDorm: isDormRoom,
-        isActive: true,
-      },
+
+    const room = await Room.create({
+      bungalowId,
+      name,
+      type,
+      capacity: capacity || 1,
+      isDorm: isDormRoom,
+      isActive: true,
     });
 
     // If it's a dorm and totalBeds is specified, create bed records with custom labels
     if (isDormRoom && totalBeds && totalBeds > 0) {
-      const bedPromises = [];
-      const labels = Array.isArray(bedLabels) && bedLabels.length > 0 
-        ? bedLabels 
+      const labels = Array.isArray(bedLabels) && bedLabels.length > 0
+        ? bedLabels
         : Array.from({ length: totalBeds }, (_, i) => `Bed ${i + 1}`);
-      
+
+      const bedData = [];
       for (let i = 0; i < totalBeds; i++) {
-        bedPromises.push(
-          prisma.bed.create({
-            data: {
-              roomId: room.id,
-              bedLabel: labels[i] || `Bed ${i + 1}`,
-              isActive: true,
-            },
-          })
-        );
+        bedData.push({
+          roomId: room.id,
+          bedLabel: labels[i] || `Bed ${i + 1}`,
+          isActive: true,
+        });
       }
-      await Promise.all(bedPromises);
+      await Bed.bulkCreate(bedData);
     }
 
     return NextResponse.json({ room });
   } catch (err: any) {
     console.error("Error creating room:", err);
-    console.error("Error details:", {
-      message: err.message,
-      code: err.code,
-      meta: err.meta,
-    });
     return NextResponse.json(
-      { 
+      {
         error: "Failed to create room",
-        details: err.message 
+        details: err.message
       },
       { status: 500 }
     );
