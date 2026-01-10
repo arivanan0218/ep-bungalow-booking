@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getServerAuthSession } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { Bungalow, Room } from "@/models";
 import UserBungalowsClient from "./UserBungalowsClient";
 
 export const revalidate = 30;
@@ -12,28 +12,16 @@ export default async function UserBungalowsPage() {
     redirect("/login");
   }
 
-  const bungalows = await prisma.bungalow.findMany({
+  const bungalows = await Bungalow.findAll({
     where: { isActive: true },
-    select: {
-      id: true,
-      name: true,
-      location: true,
-      description: true,
-      coverImage: true,
-      facilities: true,
-      bungalowType: true,
-      rooms: {
-        select: {
-          id: true,
-          name: true,
-          type: true,
-          capacity: true,
-          isActive: true,
-        },
+    include: [
+      {
+        model: Room,
         where: { isActive: true },
+        required: false, // If a bungalow has no active rooms, still show it? Prisma did this.
       },
-    },
-    orderBy: { name: "asc" },
+    ],
+    order: [["name", "ASC"]],
   });
 
   return (

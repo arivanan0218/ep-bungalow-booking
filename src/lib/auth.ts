@@ -1,7 +1,7 @@
 // src/lib/auth.ts
 import type { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
-import { prisma } from "./prisma";
+import { User } from "@/models";
 import { compare } from "bcryptjs";
 import { getServerSession } from "next-auth";
 
@@ -19,11 +19,13 @@ export const authOptions: NextAuthOptions = {
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) return null;
 
-        const user = await prisma.user.findUnique({
+        const user = await User.findOne({
           where: { email: credentials.email },
         });
 
-        if (!user) return null;
+        if (!user || !user.password) {
+          return null;
+        }
 
         const isValid = await compare(credentials.password, user.password);
         if (!isValid) return null;

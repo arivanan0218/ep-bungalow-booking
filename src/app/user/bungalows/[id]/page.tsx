@@ -1,7 +1,7 @@
 // src/app/user/bungalows/[id]/page.tsx
 import { notFound, redirect } from "next/navigation";
 import { getServerAuthSession } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { Bungalow, Room } from "@/models";
 import BungalowDetailClient from "./BungalowDetailClient";
 
 interface PageProps {
@@ -17,14 +17,17 @@ export default async function BungalowDetailPage({ params }: PageProps) {
 
   const { id } = await params;
 
-  const bungalow = await prisma.bungalow.findUnique({
-    where: { id },
-    include: {
-      rooms: {
+  const bungalow = await Bungalow.findByPk(id, {
+    include: [
+      {
+        model: Room,
         where: { isActive: true },
-        orderBy: { name: "asc" },
+        required: false,
       },
-    },
+    ],
+    order: [
+      [Room, "name", "ASC"],
+    ],
   });
 
   if (!bungalow) {

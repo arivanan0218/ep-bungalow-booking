@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getServerAuthSession } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { User, Bungalow, Room } from "@/models";
 import NewBookingClient from "./NewBookingClient";
 
 export default async function NewBookingPage() {
@@ -10,19 +10,21 @@ export default async function NewBookingPage() {
     redirect("/login");
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: (session.user as any).id },
-  });
+  const user = await User.findByPk((session.user as any).id);
 
-  const bungalows = await prisma.bungalow.findMany({
+  const bungalows = await Bungalow.findAll({
     where: { isActive: true },
-    include: {
-      rooms: {
+    include: [
+      {
+        model: Room,
         where: { isActive: true },
-        orderBy: { name: "asc" },
+        required: false,
       },
-    },
-    orderBy: { name: "asc" },
+    ],
+    order: [
+      ["name", "ASC"],
+      [Room, "name", "ASC"],
+    ],
   });
 
   return (
