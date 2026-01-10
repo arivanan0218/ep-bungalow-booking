@@ -1,6 +1,6 @@
-// src/app/api/accountant/payments/[id]/action/route.ts
+// src/app/accountant/payments/[id]/action/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { Payment, Booking, User, Bungalow, Notification, sequelize } from "@/models";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 
@@ -24,16 +24,13 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
   }
 
   try {
-    const payment = await prisma.payment.findUnique({
-      where: { id: paymentId },
-      include: {
-        booking: {
-          include: {
-            user: true,
-            bungalow: true,
-          },
+    const payment = await Payment.findByPk(paymentId, {
+      include: [
+        {
+          model: Booking,
+          include: [User, Bungalow],
         },
-      },
+      ],
     });
 
     if (!payment) {
@@ -47,75 +44,44 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       );
     }
 
-    const booking = payment.booking;
-    const user = booking.user;
+    const booking = (payment as any).Booking;
+    const user = booking.User;
 
-    await prisma.$transaction(async (tx: any) => {
+    await sequelize.transaction(async (t: any) => {
       if (action === "VERIFY") {
-        await tx.payment.update({
-          where: { id: payment.id },
-          data: { status: "VERIFIED" },
-        });
+        await payment.update({ status: "VERIFIED" }, { transaction: t });
+        await booking.update({ status: "PENDING_ADMIN" }, { transaction: t });
 
-        await tx.booking.update({
-          where: { id: booking.id },
-          data: { status: "PENDING_ADMIN" },
-        });
-
-        await tx.notification.create({
-          data: {
-            userId: user.id,
-            bookingId: booking.id,
-            type: "PAYMENT_VERIFIED",
-            message: `Your payment for ${booking.bungalow.name} has been verified. Booking is pending admin approval.`,
-          },
-        });
+        await Notification.create({
+          userId: user.id,
+          bookingId: booking.id,
+          type: "PAYMENT_VERIFIED",
+          message: `Your payment for ${booking.Bungalow.name} has been verified. Booking is pending admin approval.`,
+        }, { transaction: t });
       } else if (action === "REJECT") {
-        await tx.payment.update({
-          where: { id: payment.id },
-          data: { status: "NOT_VERIFIED" },
-        });
+        await payment.update({ status: "NOT_VERIFIED" }, { transaction: t });
+        await booking.update({ status: "REJECTED" }, { transaction: t });
 
-        await tx.booking.update({
-          where: { id: booking.id },
-          data: { status: "REJECTED" },
-        });
-
-        await tx.notification.create({
-          data: {
-            userId: user.id,
-            bookingId: booking.id,
-            type: "PAYMENT_REJECTED",
-            message:
-              `Your payment for ${booking.bungalow.name} could not be verified. ` +
-              `The booking has been rejected. Please contact the accounts office.`,
-          },
-        });
+        await Notification.create({
+          userId: user.id,
+          bookingId: booking.id,
+          type: "PAYMENT_REJECTED",
+          message:
+            `Your payment for ${booking.Bungalow.name} could not be verified. ` +
+            `The booking has been rejected. Please contact the accounts office.`,
+        }, { transaction: t });
       } else if (action === "FRAUD") {
-        await tx.payment.update({
-          where: { id: payment.id },
-          data: { status: "SUSPECTED_FRAUD" },
-        });
+        await payment.update({ status: "SUSPECTED_FRAUD" }, { transaction: t });
+        await booking.update({ status: "REJECTED" }, { transaction: t });
+        await user.update({ isLocked: true }, { transaction: t });
 
-        await tx.booking.update({
-          where: { id: booking.id },
-          data: { status: "REJECTED" },
-        });
-
-        await tx.user.update({
-          where: { id: user.id },
-          data: { isLocked: true },
-        });
-
-        await tx.notification.create({
-          data: {
-            userId: user.id,
-            bookingId: booking.id,
-            type: "FRAUD_LOCK",
-            message:
-              "Your account has been locked due to suspected fraudulent payment activity. Please contact administration.",
-          },
-        });
+        await Notification.create({
+          userId: user.id,
+          bookingId: booking.id,
+          type: "FRAUD_LOCK",
+          message:
+            "Your account has been locked due to suspected fraudulent payment activity. Please contact administration.",
+        }, { transaction: t });
       }
     });
 

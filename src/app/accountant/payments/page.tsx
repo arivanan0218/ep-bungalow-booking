@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getServerAuthSession } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { Payment, Booking, User, Bungalow, File as FileModel } from "@/models";
 import AccountantPaymentsClient from "./AccountantPaymentsClient";
 
 export const revalidate = 15;
@@ -12,32 +12,19 @@ export default async function AccountantPaymentsPage() {
     redirect("/login");
   }
 
-  const payments = await prisma.payment.findMany({
+  const payments = await Payment.findAll({
     where: { status: "PENDING" },
-    select: {
-      id: true,
-      amount: true,
-      status: true,
-      createdAt: true,
-      slipFile: {
-        select: { id: true, url: true, mimeType: true },
+    include: [
+      {
+        model: FileModel,
       },
-      booking: {
-        select: {
-          id: true,
-          checkInDate: true,
-          checkOutDate: true,
-          user: {
-            select: { id: true, name: true, email: true },
-          },
-          bungalow: {
-            select: { id: true, name: true },
-          },
-        },
+      {
+        model: Booking,
+        include: [User, Bungalow],
       },
-    },
-    orderBy: { createdAt: "asc" },
-    take: 100,
+    ],
+    order: [["createdAt", "ASC"]],
+    limit: 100,
   });
 
   const plain = JSON.parse(JSON.stringify(payments));

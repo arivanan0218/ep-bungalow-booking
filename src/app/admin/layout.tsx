@@ -79,11 +79,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 <li key={item.href}>
                   <Link
                     href={item.href}
-                    className={`flex items-center space-x-3 px-4 py-3 rounded-lg text-sm font-medium transition-all ${
-                      isActive
+                    className={`flex items-center space-x-3 px-4 py-3 rounded-lg text-sm font-medium transition-all ${isActive
                         ? "bg-purple-600 text-white shadow-sm"
                         : "text-gray-700 hover:bg-gray-100"
-                    }`}
+                      }`}
                   >
                     <IconComponent />
                     <span>{item.label}</span>
@@ -97,7 +96,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         {/* Sign Out */}
         <div className="p-3 pb-6">
           <button
-            onClick={() => signOut({ callbackUrl: "/login" })}
+            onClick={() => signOut({ callbackUrl: "/login", redirect: true })}
             className="flex items-center space-x-3 px-4 py-3 w-full text-left text-sm font-medium text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
           >
             <LogoutIcon />

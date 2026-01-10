@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getServerAuthSession } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { RoomBlock, Room, Bungalow } from "@/models";
 import AdminBlocksClient from "./AdminBlocksClient";
 
 export const revalidate = 30;
@@ -13,34 +13,25 @@ export default async function AdminBlocksPage() {
   }
 
   const [blocks, rooms] = await Promise.all([
-    prisma.roomBlock.findMany({
-      select: {
-        id: true,
-        startDate: true,
-        endDate: true,
-        reason: true,
-        room: {
-          select: {
-            id: true,
-            name: true,
-            bungalow: {
-              select: { name: true },
-            },
-          },
+    RoomBlock.findAll({
+      include: [
+        {
+          model: Room,
+          attributes: ["id", "name"],
+          include: [{ model: Bungalow, attributes: ["name"] }],
         },
-      },
-      orderBy: { startDate: "asc" },
+      ],
+      order: [["startDate", "ASC"]],
     }),
-    prisma.room.findMany({
-      select: {
-        id: true,
-        name: true,
-        bungalow: {
-          select: { id: true, name: true },
-        },
-      },
+    Room.findAll({
       where: { isActive: true },
-      orderBy: { name: "asc" },
+      include: [
+        {
+          model: Bungalow,
+          attributes: ["id", "name"],
+        },
+      ],
+      order: [["name", "ASC"]],
     }),
   ]);
 
