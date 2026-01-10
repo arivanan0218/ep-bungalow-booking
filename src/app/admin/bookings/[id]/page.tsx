@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getServerAuthSession } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { Booking, User, Bungalow, BookingRoom, Room, BookingBed, Bed, BookingGuest, Payment, File as FileModel, DocumentUpload } from "@/models";
 import { Suspense } from "react";
 import dynamic from "next/dynamic";
 import { DetailsSkeleton } from "@/components/LoadingSkeleton";
@@ -26,53 +26,28 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
 
   const { id: bookingId } = await params;
 
-  const booking = await prisma.booking.findUnique({
-    where: { id: bookingId },
-    include: {
-      user: {
-        select: {
-          name: true,
-          email: true,
-        },
+  const booking = await Booking.findByPk(bookingId, {
+    include: [
+      { model: User, attributes: ["name", "email"] },
+      { model: Bungalow, attributes: ["name"] },
+      {
+        model: BookingRoom,
+        include: [{ model: Room, attributes: ["id", "name", "type"] }]
       },
-      bungalow: {
-        select: { name: true },
+      {
+        model: BookingBed,
+        include: [{ model: Bed, attributes: ["bedLabel"] }]
       },
-      rooms: {
-        include: {
-          room: {
-            select: { id: true, name: true, type: true },
-          },
-        },
+      { model: BookingGuest },
+      {
+        model: Payment,
+        include: [{ model: FileModel, attributes: ["url", "mimeType"] }]
       },
-      beds: {
-        include: {
-          bed: {
-            select: { bedLabel: true },
-          },
-        },
-        select: { id: true, bedId: true, gender: true },
+      {
+        model: DocumentUpload,
+        include: [{ model: FileModel, attributes: ["url", "mimeType"] }]
       },
-      guests: {
-        select: { id: true, name: true, relationship: true, nic: true },
-      },
-      payments: {
-        include: {
-          slipFile: {
-            select: { url: true, mimeType: true },
-          },
-        },
-        select: { id: true, amount: true, status: true },
-      },
-      documents: {
-        include: {
-          file: {
-            select: { url: true, mimeType: true },
-          },
-        },
-        select: { id: true, type: true },
-      },
-    },
+    ],
   });
 
   if (!booking) {

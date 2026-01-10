@@ -1,7 +1,7 @@
 // src/app/admin/bookings/page.tsx
 import { redirect } from "next/navigation";
 import { getServerAuthSession } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { Booking, User, Bungalow, BookingRoom, Room, BookingBed, Bed, BookingGuest, Payment, File as FileModel, DocumentUpload } from "@/models";
 import { Suspense } from "react";
 import dynamic from "next/dynamic";
 
@@ -24,61 +24,30 @@ export default async function AdminBookingsPage() {
     redirect("/login");
   }
 
-  const bookings = await prisma.booking.findMany({
-    select: {
-      id: true,
-      status: true,
-      createdAt: true,
-      checkInDate: true,
-      checkOutDate: true,
-      user: {
-        select: { name: true, email: true },
+  const bookings = await Booking.findAll({
+    include: [
+      { model: User, attributes: ["name", "email"] },
+      { model: Bungalow, attributes: ["name"] },
+      {
+        model: BookingRoom,
+        include: [{ model: Room, attributes: ["id", "name", "type"] }]
       },
-      bungalow: {
-        select: { name: true },
+      {
+        model: BookingBed,
+        include: [{ model: Bed, attributes: ["bedLabel"] }]
       },
-      rooms: {
-        select: {
-          room: {
-            select: { id: true, name: true, type: true },
-          },
-        },
+      { model: BookingGuest },
+      {
+        model: Payment,
+        include: [{ model: FileModel, attributes: ["url", "mimeType"] }]
       },
-      beds: {
-        select: {
-          id: true,
-          bedId: true,
-          gender: true,
-          bed: {
-            select: { bedLabel: true },
-          },
-        },
+      {
+        model: DocumentUpload,
+        include: [{ model: FileModel, attributes: ["url", "mimeType"] }]
       },
-      guests: {
-        select: { id: true, name: true, relationship: true, nic: true },
-      },
-      payments: {
-        select: {
-          id: true,
-          amount: true,
-          status: true,
-          slipFile: {
-            select: { url: true, mimeType: true },
-          },
-        },
-      },
-      documents: {
-        select: {
-          id: true,
-          type: true,
-          file: {
-            select: { url: true, mimeType: true },
-          },
-        },
-      },
-    },
-    orderBy: { createdAt: "desc" },
-    take: 100,
+    ],
+    order: [["createdAt", "DESC"]],
+    limit: 100,
   });
 
   const plain = JSON.parse(JSON.stringify(bookings));

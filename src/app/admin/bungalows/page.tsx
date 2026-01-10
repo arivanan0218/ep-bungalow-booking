@@ -1,7 +1,7 @@
 // src/app/admin/bungalows/page.tsx
 import { redirect } from "next/navigation";
 import { getServerAuthSession } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { Bungalow, Room } from "@/models";
 import { Suspense } from "react";
 import dynamic from "next/dynamic";
 
@@ -22,27 +22,14 @@ export default async function AdminBungalowsPage() {
     redirect("/login");
   }
 
-  const bungalows = await prisma.bungalow.findMany({
-    select: {
-      id: true,
-      name: true,
-      location: true,
-      description: true,
-      isActive: true,
-      googleMapLink: true,
-      facilities: true,
-      bungalowType: true,
-      coverImage: true,
-      rooms: {
-        select: {
-          id: true,
-          name: true,
-          type: true,
-          isActive: true,
-        },
+  const bungalows = await Bungalow.findAll({
+    include: [
+      {
+        model: Room,
+        attributes: ["id", "name", "type", "isActive"],
       },
-    },
-    orderBy: { name: "asc" },
+    ],
+    order: [["name", "ASC"]],
   });
 
   return (
