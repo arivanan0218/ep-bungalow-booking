@@ -1,6 +1,6 @@
-// src/app/api/bungalows/[id]/availability/route.ts
+// src/app/user/bungalows/[id]/availability/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { Room } from "@/models";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -17,16 +17,16 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
   // In Day 2 we ignore real booking logic and just return all rooms as available.
   // Later we will add date-range conflict checks.
 
-  const rooms = await prisma.room.findMany({
+  const rooms = await Room.findAll({
     where: {
       bungalowId,
       isActive: true,
       ...(roomType && roomType !== "ALL" ? { type: roomType } : {}),
     },
-    orderBy: { name: "asc" },
+    order: [["name", "ASC"]],
   });
 
-  const response = rooms.map((r: typeof rooms[number]) => ({
+  const response = rooms.map((r: any) => ({
     id: r.id,
     name: r.name,
     type: r.type,
