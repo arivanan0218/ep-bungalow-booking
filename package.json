@@ -8,35 +8,38 @@
     "start": "next start",
     "lint": "eslint",
     "check-no-shows": "tsx scripts/check-no-shows.ts",
-    "postinstall": "prisma generate"
+    "test": "NODE_ENV=test jest --runInBand"
   },
   "dependencies": {
-    "@prisma/adapter-pg": "^7.1.0",
-    "@prisma/client": "^7.1.0",
     "bcryptjs": "^3.0.3",
+    "mysql2": "^3.16.0",
     "next": "16.0.10",
     "next-auth": "^4.24.13",
-    "pg": "^8.16.3",
+    "pg-hstore": "^2.3.4",
     "postcss": "^8.5.6",
-    "prisma": "^7.1.0",
     "react": "19.2.1",
-    "react-dom": "19.2.1"
+    "react-dom": "19.2.1",
+    "sequelize": "^6.37.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.1.18",
     "@types/bcryptjs": "^2.4.6",
+    "@types/jest": "^30.0.0",
     "@types/node": "^20",
-    "@types/pg": "^8.16.0",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/supertest": "^6.0.3",
+    "@types/validator": "^13.15.10",
+    "dotenv": "^17.2.3",
     "eslint": "^9",
     "eslint-config-next": "16.0.10",
+    "jest": "^30.2.0",
+    "sequelize-cli": "^6.6.5",
+    "supertest": "^7.2.2",
     "tailwindcss": "^4.1.18",
+    "ts-jest": "^29.4.6",
     "ts-node": "^10.9.2",
     "tsx": "^4.21.0",
     "typescript": "^5"
-  },
-  "prisma": {
-    "seed": "tsx prisma/seed.ts"
   }
 }
