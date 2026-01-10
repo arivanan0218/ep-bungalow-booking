@@ -34,11 +34,10 @@ export default function AccountantSidebar() {
           <Link
             key={item.href}
             href={item.href}
-            className={`flex items-center space-x-3 px-4 py-3 rounded-lg transition mb-1 ${
-              isActive(item.href)
+            className={`flex items-center space-x-3 px-4 py-3 rounded-lg transition mb-1 ${isActive(item.href)
                 ? "bg-purple-600 text-white"
                 : "text-gray-700 hover:bg-gray-100"
-            }`}
+              }`}
           >
             <span className="text-lg">{item.icon}</span>
             <span className="font-medium">{item.label}</span>
@@ -48,7 +47,7 @@ export default function AccountantSidebar() {
 
       <div className="p-4 border-t">
         <button
-          onClick={() => signOut({ callbackUrl: "/login" })}
+          onClick={() => signOut({ callbackUrl: "/login", redirect: true })}
           className="flex items-center space-x-2 text-gray-600 hover:text-gray-900 w-full px-4 py-2 rounded-lg hover:bg-gray-100 transition"
         >
           <span>🚪</span>
