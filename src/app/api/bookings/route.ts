@@ -1,8 +1,22 @@
-// src/app/api/bookings/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import {
+  User,
+  Bungalow,
+  Room,
+  Bed,
+  Booking,
+  BookingRoom,
+  BookingBed,
+  BookingGuest,
+  Payment,
+  DocumentUpload,
+  ProvisionalHold,
+  RoomBlock
+} from "@/models";
+import sequelize from "@/lib/sequelize";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { Op } from "sequelize";
 
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
@@ -47,7 +61,7 @@ export async function POST(req: NextRequest) {
   const start = new Date(checkInDate);
   const end = new Date(checkOutDate);
   const now = new Date();
-  
+
   const diffMs = end.getTime() - start.getTime();
   const nights = diffMs / (1000 * 60 * 60 * 24);
 
@@ -59,7 +73,7 @@ export async function POST(req: NextRequest) {
   }
 
   const daysUntilCheckIn = (start.getTime() - now.getTime()) / (1000 * 60 * 60 * 24);
-  
+
   if (daysUntilCheckIn > 60) {
     return NextResponse.json(
       { error: "Bookings can only be made up to 60 days in advance" },
@@ -103,10 +117,7 @@ export async function POST(req: NextRequest) {
 
   try {
     // Check if user account is locked
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { isLocked: true },
-    });
+    const user = await User.findByPk(userId, { attributes: ["isLocked"] });
 
     if (user?.isLocked) {
       return NextResponse.json(
@@ -116,13 +127,13 @@ export async function POST(req: NextRequest) {
     }
 
     // Clean up expired holds
-    await prisma.provisionalHold.deleteMany({
-      where: { expiresAt: { lt: now } },
+    await ProvisionalHold.destroy({
+      where: { expiresAt: { [Op.lt]: now } },
     });
 
     // Load rooms
-    const dbRooms = await prisma.room.findMany({
-      where: { id: { in: roomIds }, isActive: true },
+    const dbRooms = await Room.findAll({
+      where: { id: roomIds, isActive: true },
     });
 
     if (dbRooms.length !== roomIds.length) {
@@ -152,29 +163,26 @@ export async function POST(req: NextRequest) {
       "PENDING_ADMIN",
     ];
 
-    const booking = await prisma.$transaction(async (tx: any) => {
+    const result = await sequelize.transaction(async (t) => {
       // Identify dorm vs normal rooms first
       const dormRooms = dbRooms.filter((r: any) => r.isDorm);
       const normalRooms = dbRooms.filter((r: any) => !r.isDorm);
 
       // 1) Check conflicts with existing bookings (room-level) - ONLY for non-dorm rooms
-      // Dorm rooms will be checked at bed level with gender consideration
       const normalRoomIds = normalRooms.map((r: any) => r.id);
-      
+
       if (normalRoomIds.length > 0) {
-        const conflictingBookings = await tx.bookingRoom.findMany({
-          where: {
-            roomId: { in: normalRoomIds },
-            booking: {
-              status: { in: conflictingStatuses },
-              checkInDate: { lt: end },
-              checkOutDate: { gt: start },
-            },
-          },
-          include: {
-            room: true,
-            booking: true,
-          },
+        const conflictingBookings = await BookingRoom.findAll({
+          where: { roomId: normalRoomIds },
+          include: [{
+            model: Booking,
+            where: {
+              status: conflictingStatuses,
+              checkInDate: { [Op.lt]: end },
+              checkOutDate: { [Op.gt]: start },
+            }
+          }],
+          transaction: t
         });
 
         if (conflictingBookings.length > 0) {
@@ -196,7 +204,6 @@ export async function POST(req: NextRequest) {
       let dormBedsRequested = 0;
 
       if (dormRoom) {
-        // Require gender and bed count
         if (dormGender !== "MALE" && dormGender !== "FEMALE") {
           throw new Error(
             "Dorm bookings require a gender selection (Male or Female)."
@@ -208,26 +215,28 @@ export async function POST(req: NextRequest) {
         if (isNaN(dormBedsRequested) || dormBedsRequested <= 0) {
           dormBedsRequested = 1;
         }
-        if (dormBedsRequested > dormRoom.capacity) {
+        if (dormBedsRequested > (dormRoom as any).capacity) {
           throw new Error(
-            `Requested bed count exceeds dorm capacity (${dormRoom.capacity}).`
+            `Requested bed count exceeds dorm capacity (${(dormRoom as any).capacity}).`
           );
         }
 
-        // 2a) Gender locking: existing bookings for this dorm room in range
-        const existingBookingBeds = await tx.bookingBed.findMany({
-          where: {
-            roomId: dormRoom.id,
-            booking: {
-              status: { in: conflictingStatuses },
-              checkInDate: { lt: end },
-              checkOutDate: { gt: start },
-            },
-          },
+        // 2a) Gender locking
+        const existingBookingBeds = await BookingBed.findAll({
+          where: { roomId: dormRoom.id },
+          include: [{
+            model: Booking,
+            where: {
+              status: conflictingStatuses,
+              checkInDate: { [Op.lt]: end },
+              checkOutDate: { [Op.gt]: start },
+            }
+          }],
+          transaction: t
         });
 
         if (existingBookingBeds.length > 0) {
-          const existingGender = existingBookingBeds[0].gender;
+          const existingGender = (existingBookingBeds[0] as any).gender;
           const mixed = existingBookingBeds.some(
             (b: any) => b.gender !== existingGender
           );
@@ -245,8 +254,9 @@ export async function POST(req: NextRequest) {
         }
 
         // 2b) Find available beds
-        const beds = await tx.bed.findMany({
+        const beds = await Bed.findAll({
           where: { roomId: dormRoom.id, isActive: true },
+          transaction: t
         });
 
         if (beds.length === 0) {
@@ -255,35 +265,38 @@ export async function POST(req: NextRequest) {
 
         const bedIds = beds.map((b: any) => b.id);
 
-        // Beds in use by existing bookings
-        const bookedBeds = await tx.bookingBed.findMany({
+        const bookedBeds = await BookingBed.findAll({
           where: {
             roomId: dormRoom.id,
-            bedId: { in: bedIds },
-            booking: {
-              status: { in: conflictingStatuses },
-              checkInDate: { lt: end },
-              checkOutDate: { gt: start },
-            },
+            bedId: bedIds,
           },
+          include: [{
+            model: Booking,
+            where: {
+              status: conflictingStatuses,
+              checkInDate: { [Op.lt]: end },
+              checkOutDate: { [Op.gt]: start },
+            }
+          }],
+          transaction: t
         });
 
-        const bookedBedIds = new Set(bookedBeds.map((b: any) => b.bedId));
+        const bookedBedIds = new Set(bookedBeds.map((b: any) => (b as any).bedId));
 
-        // Beds on hold
-        const holds = await tx.provisionalHold.findMany({
+        const holds = await ProvisionalHold.findAll({
           where: {
             roomId: dormRoom.id,
-            bedId: { in: bedIds },
-            userId: { not: userId },
-            expiresAt: { gt: now },
-            checkInDate: { lt: end },
-            checkOutDate: { gt: start },
+            bedId: bedIds,
+            userId: { [Op.ne]: userId },
+            expiresAt: { [Op.gt]: now },
+            checkInDate: { [Op.lt]: end },
+            checkOutDate: { [Op.gt]: start },
           },
+          transaction: t
         });
 
         const holdBedIds = new Set(
-          holds.map((h: any) => h.bedId!).filter(Boolean)
+          holds.map((h: any) => h.bedId).filter(Boolean)
         );
 
         const availableBeds = beds.filter(
@@ -301,17 +314,17 @@ export async function POST(req: NextRequest) {
           .map((b: any) => b.id);
       }
 
-      // 2c) Check conflicts with room-level holds (non-bed-specific)
-      const conflictingHolds = await tx.provisionalHold.findMany({
+      // 2c) Check conflicts with room-level holds
+      const conflictingHolds = await ProvisionalHold.findAll({
         where: {
           bungalowId,
-          roomId: { in: roomIds },
-          userId: { not: userId },
-          expiresAt: { gt: now },
-          checkInDate: { lt: end },
-          checkOutDate: { gt: start },
+          roomId: roomIds,
+          userId: { [Op.ne]: userId },
+          expiresAt: { [Op.gt]: now },
+          checkInDate: { [Op.lt]: end },
+          checkOutDate: { [Op.gt]: start },
         },
-        include: { room: true },
+        transaction: t
       });
 
       if (conflictingHolds.length > 0) {
@@ -321,13 +334,13 @@ export async function POST(req: NextRequest) {
       }
 
       // 2d) Room blocks
-      const blocks = await tx.roomBlock.findMany({
+      const blocks = await RoomBlock.findAll({
         where: {
-          roomId: { in: roomIds },
-          startDate: { lt: end },
-          endDate: { gt: start },
+          roomId: roomIds,
+          startDate: { [Op.lt]: end },
+          endDate: { [Op.gt]: start },
         },
-        include: { room: true },
+        transaction: t
       });
 
       if (blocks.length > 0) {
@@ -336,13 +349,12 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      // 3) Create provisional holds (10 minutes)
+      // 3) Create provisional holds
       const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
       const holdsData: any[] = [];
 
       for (const room of dbRooms) {
-        if (room.isDorm) {
-          // Create bed-level holds
+        if ((room as any).isDorm) {
           for (const bedId of dormBedIds) {
             holdsData.push({
               userId,
@@ -355,7 +367,6 @@ export async function POST(req: NextRequest) {
             });
           }
         } else {
-          // Normal room: room-level hold
           holdsData.push({
             userId,
             bungalowId,
@@ -369,44 +380,36 @@ export async function POST(req: NextRequest) {
       }
 
       if (holdsData.length > 0) {
-        await tx.provisionalHold.createMany({
-          data: holdsData,
-        });
+        await ProvisionalHold.bulkCreate(holdsData, { transaction: t });
       }
 
       // 4) Create Booking
-      const createdBooking = await tx.booking.create({
-        data: {
-          userId,
-          bungalowId,
-          checkInDate: start,
-          checkOutDate: end,
-          status: "PENDING_ACCOUNTANT",
-          isUrgent,
-          urgentReason: isUrgent ? "Booking within 24 hours of check-in" : null,
-          isOfficial: isOfficial || false,
-          overrideReason: overrideReason || null,
-        },
-      });
+      const createdBooking = await Booking.create({
+        userId,
+        bungalowId,
+        checkInDate: start,
+        checkOutDate: end,
+        status: "PENDING_ACCOUNTANT",
+        isUrgent,
+        urgentReason: isUrgent ? "Booking within 24 hours of check-in" : null,
+        isOfficial: isOfficial || false,
+        overrideReason: overrideReason || null,
+      }, { transaction: t });
 
       // 5) Link rooms
-      await tx.bookingRoom.createMany({
-        data: roomIds.map((roomId: string) => ({
-          bookingId: createdBooking.id,
-          roomId,
-        })),
-      });
+      await BookingRoom.bulkCreate(roomIds.map((roomId: string) => ({
+        bookingId: createdBooking.id,
+        roomId,
+      })), { transaction: t });
 
       // 6) Link beds for dorm
       if (dormRoom && dormBedIds.length > 0 && dormGenderValue) {
-        await tx.bookingBed.createMany({
-          data: dormBedIds.map((bedId) => ({
-            bookingId: createdBooking.id,
-            roomId: dormRoom.id,
-            bedId,
-            gender: dormGenderValue,
-          })),
-        });
+        await BookingBed.bulkCreate(dormBedIds.map((bedId) => ({
+          bookingId: createdBooking.id,
+          roomId: dormRoom.id,
+          bedId,
+          gender: dormGenderValue,
+        })), { transaction: t });
       }
 
       // 7) Guests
@@ -416,44 +419,38 @@ export async function POST(req: NextRequest) {
         );
 
         if (validGuests.length > 0) {
-          await tx.bookingGuest.createMany({
-            data: validGuests.map((g: any) => ({
-              bookingId: createdBooking.id,
-              name: g.name,
-              relationship: g.relationship,
-              nic: g.nic || null,
-            })),
-          });
+          await BookingGuest.bulkCreate(validGuests.map((g: any) => ({
+            bookingId: createdBooking.id,
+            name: g.name,
+            relationship: g.relationship,
+            nic: g.nic || null,
+          })), { transaction: t });
         }
       }
 
-      // 8) Payment - only create if slip file is provided
+      // 8) Payment
       if (slipFileId) {
-        await tx.payment.create({
-          data: {
-            bookingId: createdBooking.id,
-            amount: numericAmount,
-            slipFileId,
-            status: "PENDING",
-          },
-        });
+        await Payment.create({
+          bookingId: createdBooking.id,
+          amount: numericAmount,
+          slipFileId,
+          status: "PENDING",
+        }, { transaction: t });
       }
 
-      // 9) Approval form - only create if approval file is provided
+      // 9) Approval form
       if (approvalFileId) {
-        await tx.documentUpload.create({
-          data: {
-            bookingId: createdBooking.id,
-            fileId: approvalFileId,
-            type: "APPROVAL_FORM",
-          },
-        });
+        await DocumentUpload.create({
+          bookingId: createdBooking.id,
+          fileId: approvalFileId,
+          type: "APPROVAL_FORM",
+        }, { transaction: t });
       }
 
       return createdBooking;
     });
 
-    return NextResponse.json({ bookingId: booking.id });
+    return NextResponse.json({ bookingId: result.id });
   } catch (err: any) {
     console.error(err);
     return NextResponse.json(

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { Room, Bed } from "@/models";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 
@@ -21,22 +21,23 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
   try {
     // Build update data object
     const updateData: any = {};
-    
+
     if (name !== undefined) updateData.name = name;
     if (type !== undefined) updateData.type = type;
     if (capacity !== undefined) updateData.capacity = capacity;
     if (isActive !== undefined) updateData.isActive = isActive;
     if (type === "DORM") updateData.isDorm = true;
 
-    const room = await prisma.room.update({
+    await Room.update(updateData, {
       where: { id: roomId },
-      data: updateData,
     });
+
+    const room = await Room.findByPk(roomId);
 
     // Handle bed creation/update for dorms
     if (type === "DORM" && totalBeds !== undefined) {
       // Get existing beds
-      const existingBeds = await prisma.bed.findMany({
+      const existingBeds = await Bed.findAll({
         where: { roomId },
       });
 
@@ -46,25 +47,21 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
       if (targetBedCount > currentBedCount) {
         // Create additional beds
         const bedsToCreate = targetBedCount - currentBedCount;
-        const bedPromises = [];
+        const bedData = [];
         for (let i = 1; i <= bedsToCreate; i++) {
-          bedPromises.push(
-            prisma.bed.create({
-              data: {
-                roomId,
-                bedLabel: `Bed ${currentBedCount + i}`,
-                isActive: true,
-              },
-            })
-          );
+          bedData.push({
+            roomId,
+            bedLabel: `Bed ${currentBedCount + i}`,
+            isActive: true,
+          });
         }
-        await Promise.all(bedPromises);
+        await Bed.bulkCreate(bedData);
       } else if (targetBedCount < currentBedCount) {
         // Delete excess beds
         const bedsToDelete = existingBeds.slice(targetBedCount);
-        await prisma.bed.deleteMany({
+        await Bed.destroy({
           where: {
-            id: { in: bedsToDelete.map(b => b.id) },
+            id: bedsToDelete.map(b => b.id),
           },
         });
       }
@@ -73,15 +70,10 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
     return NextResponse.json({ room });
   } catch (err: any) {
     console.error("Error updating room:", err);
-    console.error("Error details:", {
-      message: err.message,
-      code: err.code,
-      meta: err.meta,
-    });
     return NextResponse.json(
-      { 
+      {
         error: "Failed to update room",
-        details: err.message 
+        details: err.message
       },
       { status: 500 }
     );
@@ -99,27 +91,22 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
 
   try {
     // Delete associated beds first (if it's a dorm)
-    await prisma.bed.deleteMany({
+    await Bed.destroy({
       where: { roomId },
     });
 
     // Delete the room
-    await prisma.room.delete({
+    await Room.destroy({
       where: { id: roomId },
     });
 
     return NextResponse.json({ success: true });
   } catch (err: any) {
     console.error("Error deleting room:", err);
-    console.error("Error details:", {
-      message: err.message,
-      code: err.code,
-      meta: err.meta,
-    });
     return NextResponse.json(
-      { 
+      {
         error: "Failed to delete room",
-        details: err.message 
+        details: err.message
       },
       { status: 500 }
     );

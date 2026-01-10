@@ -1,6 +1,5 @@
-// src/app/api/admin/rooms/[id]/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { Room } from "@/models";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 
@@ -20,12 +19,12 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
   const { isActive } = body || {};
 
   try {
-    const room = await prisma.room.update({
-      where: { id: roomId },
-      data: {
-        ...(typeof isActive === "boolean" ? { isActive } : {}),
-      },
-    });
+    await Room.update(
+      { ...(typeof isActive === "boolean" ? { isActive } : {}) },
+      { where: { id: roomId } }
+    );
+
+    const room = await Room.findByPk(roomId);
 
     return NextResponse.json({ room });
   } catch (err: any) {

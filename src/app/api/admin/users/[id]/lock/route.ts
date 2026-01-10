@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { User, Notification } from "@/models";
 
 export async function POST(
   req: NextRequest,
@@ -25,9 +25,7 @@ export async function POST(
       );
     }
 
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-    });
+    const user = await User.findByPk(userId);
 
     if (!user) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
@@ -40,27 +38,23 @@ export async function POST(
       );
     }
 
-    await prisma.user.update({
-      where: { id: userId },
-      data: { isLocked: lock },
-    });
+    await User.update(
+      { isLocked: lock },
+      { where: { id: userId } }
+    );
 
     if (lock) {
-      await prisma.notification.create({
-        data: {
-          userId,
-          type: "ACCOUNT_LOCKED",
-          message:
-            "Your account has been locked by administration. Please contact support for assistance.",
-        },
+      await Notification.create({
+        userId,
+        type: "ACCOUNT_LOCKED",
+        message:
+          "Your account has been locked by administration. Please contact support for assistance.",
       });
     } else {
-      await prisma.notification.create({
-        data: {
-          userId,
-          type: "ACCOUNT_UNLOCKED",
-          message: "Your account has been unlocked. You can now make bookings.",
-        },
+      await Notification.create({
+        userId,
+        type: "ACCOUNT_UNLOCKED",
+        message: "Your account has been unlocked. You can now make bookings.",
       });
     }
 
