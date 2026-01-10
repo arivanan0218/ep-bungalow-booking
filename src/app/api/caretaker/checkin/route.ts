@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { Booking, User, Bungalow, CheckInLog, Notification } from "@/models";
+import sequelize from "@/lib/sequelize";
 
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
@@ -21,9 +22,8 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const booking = await prisma.booking.findUnique({
-      where: { id: bookingId },
-      include: { user: true, bungalow: true },
+    const booking = await Booking.findByPk(bookingId, {
+      include: [User, Bungalow],
     });
 
     if (!booking) {
@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
 
     const today = new Date();
     const checkInDate = new Date(booking.checkInDate);
-    
+
     if (
       today.getDate() !== checkInDate.getDate() ||
       today.getMonth() !== checkInDate.getMonth() ||
@@ -54,30 +54,26 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    await prisma.$transaction(async (tx: any) => {
-      await tx.checkInLog.create({
-        data: {
-          bookingId,
-          caretakerId: (session.user as any).id,
-          nicVerified,
-          peopleCount: parseInt(peopleCount),
-          notes: notes || null,
-        },
-      });
+    await sequelize.transaction(async (t) => {
+      await CheckInLog.create({
+        bookingId,
+        caretakerId: (session.user as any).id,
+        nicVerified,
+        peopleCount: parseInt(peopleCount),
+        notes: notes || null,
+      }, { transaction: t });
 
-      await tx.booking.update({
-        where: { id: bookingId },
-        data: { checkedInAt: new Date() },
-      });
+      await Booking.update(
+        { checkedInAt: new Date() },
+        { where: { id: bookingId }, transaction: t }
+      );
 
-      await tx.notification.create({
-        data: {
-          userId: booking.userId,
-          bookingId,
-          type: "CHECKED_IN",
-          message: `You have been checked in at ${booking.bungalow.name}`,
-        },
-      });
+      await Notification.create({
+        userId: booking.userId,
+        bookingId,
+        type: "CHECKED_IN",
+        message: `You have been checked in at ${(booking as any).Bungalow.name}`,
+      }, { transaction: t });
     });
 
     return NextResponse.json({ success: true });

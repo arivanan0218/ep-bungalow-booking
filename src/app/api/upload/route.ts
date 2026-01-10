@@ -1,6 +1,5 @@
-// src/app/api/upload/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { File as FileModel } from "@/models";
 import { randomUUID, createHash } from "crypto";
 import { writeFile, mkdir } from "fs/promises";
 import path from "path";
@@ -20,15 +19,15 @@ export async function POST(req: NextRequest) {
   const checksum = createHash("sha256").update(buffer).digest("hex");
 
   // Check if file with same checksum already exists
-  const existingFile = await prisma.file.findUnique({
+  const existingFile = await FileModel.findOne({
     where: { checksum },
   });
 
   if (existingFile) {
     // Return existing file instead of creating duplicate
     return NextResponse.json({
-      fileId: existingFile.id,
-      url: existingFile.url
+      fileId: (existingFile as any).id,
+      url: (existingFile as any).url
     });
   }
 
@@ -47,14 +46,12 @@ export async function POST(req: NextRequest) {
   await writeFile(filePath, buffer);
 
   // Save in DB
-  const dbFile = await prisma.file.create({
-    data: {
-      url,
-      mimeType: file.type || "application/octet-stream",
-      size: buffer.length,
-      checksum,
-    },
+  const dbFile = await FileModel.create({
+    url,
+    mimeType: file.type || "application/octet-stream",
+    size: buffer.length,
+    checksum,
   });
 
-  return NextResponse.json({ fileId: dbFile.id, url: dbFile.url });
+  return NextResponse.json({ fileId: (dbFile as any).id, url: (dbFile as any).url });
 }

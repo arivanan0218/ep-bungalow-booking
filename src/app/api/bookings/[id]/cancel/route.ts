@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { Booking, Notification, Bungalow } from "@/models";
+import sequelize from "@/lib/sequelize";
 
 export async function POST(
   req: NextRequest,
@@ -18,9 +19,8 @@ export async function POST(
   const { reason } = body;
 
   try {
-    const booking = await prisma.booking.findUnique({
-      where: { id: bookingId },
-      include: { user: true, bungalow: true },
+    const booking = await Booking.findByPk(bookingId, {
+      include: [Bungalow],
     });
 
     if (!booking) {
@@ -71,26 +71,24 @@ export async function POST(
       }
     }
 
-    await prisma.$transaction(async (tx: any) => {
-      await tx.booking.update({
+    await sequelize.transaction(async (t) => {
+      await Booking.update({
+        status: "CANCELLED",
+        cancelledAt: new Date(),
+        cancellationReason: reason || "User requested cancellation",
+        cancelledBy: userRole === "ADMIN" ? "ADMIN" : userId,
+        refundStatus: "PENDING",
+      }, {
         where: { id: bookingId },
-        data: {
-          status: "CANCELLED",
-          cancelledAt: new Date(),
-          cancellationReason: reason || "User requested cancellation",
-          cancelledBy: userRole === "ADMIN" ? "ADMIN" : userId,
-          refundStatus: "PENDING",
-        },
+        transaction: t
       });
 
-      await tx.notification.create({
-        data: {
-          userId: booking.userId,
-          bookingId,
-          type: "BOOKING_CANCELLED",
-          message: `Your booking for ${booking.bungalow.name} has been cancelled. ${reason ? `Reason: ${reason}` : ""}`,
-        },
-      });
+      await Notification.create({
+        userId: booking.userId,
+        bookingId,
+        type: "BOOKING_CANCELLED",
+        message: `Your booking for ${(booking as any).Bungalow.name} has been cancelled. ${reason ? `Reason: ${reason}` : ""}`,
+      }, { transaction: t });
     });
 
     return NextResponse.json({ success: true });

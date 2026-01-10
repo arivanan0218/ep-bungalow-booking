@@ -1,6 +1,6 @@
-// src/app/api/bungalows/[id]/availability/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { Room, Booking, BookingRoom, ProvisionalHold, RoomBlock } from "@/models";
+import { Op } from "sequelize";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -16,16 +16,16 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
 
   // If dates are not provided, just return rooms as "unknown" availability (true)
   if (!start || !end) {
-    const rooms = await prisma.room.findMany({
+    const rooms = await Room.findAll({
       where: {
         bungalowId,
         isActive: true,
         ...(roomType && roomType !== "ALL" ? { type: roomType } : {}),
       },
-      orderBy: { name: "asc" },
+      order: [["name", "ASC"]],
     });
 
-    const response = rooms.map((r: typeof rooms[number]) => ({
+    const response = rooms.map((r: any) => ({
       id: r.id,
       name: r.name,
       type: r.type,
@@ -49,25 +49,25 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
   const now = new Date();
 
   // 1) Cleanup expired holds
-  await prisma.provisionalHold.deleteMany({
-    where: { expiresAt: { lt: now } },
+  await ProvisionalHold.destroy({
+    where: { expiresAt: { [Op.lt]: now } },
   });
 
   // 2) Find rooms in this bungalow (filtered by type)
-  const rooms = await prisma.room.findMany({
+  const rooms = await Room.findAll({
     where: {
       bungalowId,
       isActive: true,
       ...(roomType && roomType !== "ALL" ? { type: roomType } : {}),
     },
-    orderBy: { name: "asc" },
+    order: [["name", "ASC"]],
   });
 
   if (rooms.length === 0) {
     return NextResponse.json({ rooms: [], meta: { start, end } });
   }
 
-  const roomIds = rooms.map((r: typeof rooms[number]) => r.id);
+  const roomIds = rooms.map((r: any) => r.id);
 
   // 3) Check overlapping bookings in key statuses
   const conflictingStatuses = [
@@ -76,50 +76,50 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     "PENDING_ADMIN",
   ];
 
-  const bookedRooms = await prisma.bookingRoom.findMany({
+  const bookedRooms = await BookingRoom.findAll({
     where: {
-      roomId: { in: roomIds },
-      booking: {
-        status: { in: conflictingStatuses },
-        checkInDate: { lt: endDate },
-        checkOutDate: { gt: startDate },
-      },
+      roomId: roomIds,
     },
-    select: {
-      roomId: true,
-    },
+    include: [{
+      model: Booking,
+      where: {
+        status: conflictingStatuses,
+        checkInDate: { [Op.lt]: endDate },
+        checkOutDate: { [Op.gt]: startDate },
+      }
+    }]
   });
 
-  const bookedSet = new Set(bookedRooms.map((b: typeof bookedRooms[number]) => b.roomId));
+  const bookedSet = new Set(bookedRooms.map((b: any) => b.roomId));
 
   // 4) Check overlapping provisional holds
-  const holds = await prisma.provisionalHold.findMany({
+  const holds = await ProvisionalHold.findAll({
     where: {
       bungalowId,
-      roomId: { in: roomIds },
-      expiresAt: { gt: now },
-      checkInDate: { lt: endDate },
-      checkOutDate: { gt: startDate },
+      roomId: roomIds,
+      expiresAt: { [Op.gt]: now },
+      checkInDate: { [Op.lt]: endDate },
+      checkOutDate: { [Op.gt]: startDate },
     },
-    select: { roomId: true },
+    attributes: ["roomId"],
   });
 
-  const heldSet = new Set(holds.map((h: typeof holds[number]) => h.roomId!).filter(Boolean));
+  const heldSet = new Set(holds.map((h: any) => h.roomId).filter(Boolean));
 
   // 5) Check room blocks
-  const blocks = await prisma.roomBlock.findMany({
+  const blocks = await RoomBlock.findAll({
     where: {
-      roomId: { in: roomIds },
-      startDate: { lt: endDate },
-      endDate: { gt: startDate },
+      roomId: roomIds,
+      startDate: { [Op.lt]: endDate },
+      endDate: { [Op.gt]: startDate },
     },
-    select: { roomId: true },
+    attributes: ["roomId"],
   });
 
-  const blockedSet = new Set(blocks.map((b: typeof blocks[number]) => b.roomId));
+  const blockedSet = new Set(blocks.map((b: any) => b.roomId));
 
   // 6) Build response
-  const response = rooms.map((r: typeof rooms[number]) => {
+  const response = rooms.map((r: any) => {
     let available = true;
     let reason = "AVAILABLE";
 

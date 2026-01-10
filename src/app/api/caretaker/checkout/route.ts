@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { Booking, User, Bungalow, CheckOutLog, Notification, Room, BookingRoom } from "@/models";
+import sequelize from "@/lib/sequelize";
 
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
@@ -28,13 +29,12 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const booking = await prisma.booking.findUnique({
-      where: { id: bookingId },
-      include: { 
-        user: true, 
-        bungalow: true,
-        rooms: { include: { room: true } }
-      },
+    const booking = await Booking.findByPk(bookingId, {
+      include: [
+        User,
+        Bungalow,
+        { model: BookingRoom, include: [Room] }
+      ],
     });
 
     if (!booking) {
@@ -58,45 +58,42 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    await prisma.$transaction(async (tx: any) => {
-      await tx.checkOutLog.create({
-        data: {
-          bookingId,
-          caretakerId: (session.user as any).id,
-          maintenanceRequired: maintenanceRequired || false,
-          maintenanceNotes: maintenanceNotes || null,
-          notes: notes || null,
-        },
-      });
+    await sequelize.transaction(async (t) => {
+      await CheckOutLog.create({
+        bookingId,
+        caretakerId: (session.user as any).id,
+        maintenanceRequired: maintenanceRequired || false,
+        maintenanceNotes: maintenanceNotes || null,
+        notes: notes || null,
+      }, { transaction: t });
 
-      await tx.booking.update({
-        where: { id: bookingId },
-        data: { 
+      await Booking.update(
+        {
           checkedOutAt: new Date(),
           status: "COMPLETED"
         },
-      });
+        { where: { id: bookingId }, transaction: t }
+      );
 
       if (maintenanceRequired) {
-        for (const bookingRoom of booking.rooms) {
-          await tx.room.update({
-            where: { id: bookingRoom.roomId },
-            data: {
+        const bookingRooms = (booking as any).BookingRooms;
+        for (const br of bookingRooms) {
+          await Room.update(
+            {
               isUnderMaintenance: true,
               maintenanceNotes: maintenanceNotes,
             },
-          });
+            { where: { id: br.roomId }, transaction: t }
+          );
         }
       }
 
-      await tx.notification.create({
-        data: {
-          userId: booking.userId,
-          bookingId,
-          type: "CHECKED_OUT",
-          message: `You have been checked out from ${booking.bungalow.name}. Thank you for your stay!`,
-        },
-      });
+      await Notification.create({
+        userId: booking.userId,
+        bookingId,
+        type: "CHECKED_OUT",
+        message: `You have been checked out from ${(booking as any).Bungalow.name}. Thank you for your stay!`,
+      }, { transaction: t });
     });
 
     return NextResponse.json({ success: true });
