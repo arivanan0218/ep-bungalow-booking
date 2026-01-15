@@ -31,9 +31,19 @@ export default async function BungalowRoomsPage({
     redirect("/admin/bungalows");
   }
 
+  const bungalowJson = JSON.parse(JSON.stringify(bungalow));
+  // Handle case sensitivity issues with Sequelize associations
+  if (!bungalowJson.rooms && bungalowJson.Rooms) {
+    bungalowJson.rooms = bungalowJson.Rooms;
+  }
+  // Ensure rooms is at least an empty array
+  if (!bungalowJson.rooms) {
+    bungalowJson.rooms = [];
+  }
+
   return (
     <BungalowRoomsClient
-      bungalow={JSON.parse(JSON.stringify(bungalow))}
+      bungalow={bungalowJson}
       session={JSON.parse(JSON.stringify(session))}
     />
   );
