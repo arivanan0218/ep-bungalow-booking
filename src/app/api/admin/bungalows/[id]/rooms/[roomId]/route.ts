@@ -64,7 +64,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
         const bedsToDelete = existingBeds.slice(targetBedCount);
         await prisma.bed.deleteMany({
           where: {
-            id: { in: bedsToDelete.map(b => b.id) },
+            id: { in: bedsToDelete.map((b: { id: any; }) => b.id) },
           },
         });
       }
