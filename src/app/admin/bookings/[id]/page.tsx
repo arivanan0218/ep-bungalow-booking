@@ -46,31 +46,36 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
         },
       },
       beds: {
-        include: {
+        select: {
+          id: true,
+          bedId: true,
+          gender: true,
           bed: {
             select: { bedLabel: true },
           },
         },
-        select: { id: true, bedId: true, gender: true },
       },
       guests: {
         select: { id: true, name: true, relationship: true, nic: true },
       },
       payments: {
-        include: {
+        select: {
+          id: true,
+          amount: true,
+          status: true,
           slipFile: {
             select: { url: true, mimeType: true },
           },
         },
-        select: { id: true, amount: true, status: true },
       },
       documents: {
-        include: {
+        select: {
+          id: true,
+          type: true,
           file: {
             select: { url: true, mimeType: true },
           },
         },
-        select: { id: true, type: true },
       },
     },
   });

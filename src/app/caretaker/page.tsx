@@ -1,23 +1,47 @@
+"use client";
+
+import { signOut, useSession } from "next-auth/react";
 import { redirect } from "next/navigation";
-import { getServerAuthSession } from "@/lib/auth";
 import Link from "next/link";
+import { useEffect } from "react";
 
-export default async function CaretakerDashboard() {
-  const session = await getServerAuthSession();
+export default function CaretakerDashboard() {
+  const { data: session, status } = useSession();
 
-  if (!session || (session.user as any).role !== "CARETAKER") {
-    redirect("/login");
+  useEffect(() => {
+    if (status === "unauthenticated" || (status === "authenticated" && (session?.user as any)?.role !== "CARETAKER")) {
+      redirect("/login");
+    }
+  }, [session, status]);
+
+  if (status === "loading") {
+    return (
+      <main className="min-h-screen flex items-center justify-center bg-gray-50">
+        <div className="text-gray-600">Loading...</div>
+      </main>
+    );
   }
 
   return (
     <main className="min-h-screen p-8 bg-gray-50">
       <div className="max-w-6xl mx-auto">
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">
-          Caretaker Portal
-        </h1>
-        <p className="text-gray-600 mb-8">
-          Manage guest check-ins and check-outs
-        </p>
+        <div className="flex items-center justify-between mb-8">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900 mb-2">
+              Caretaker Portal
+            </h1>
+            <p className="text-gray-600">
+              Manage guest check-ins and check-outs
+            </p>
+          </div>
+          <button
+            onClick={() => signOut({ callbackUrl: "/login" })}
+            className="flex items-center space-x-2 px-4 py-2 bg-white text-gray-700 rounded-lg border border-gray-300 hover:bg-gray-50 hover:border-gray-400 transition"
+          >
+            <span>🚪</span>
+            <span className="font-medium">Sign out</span>
+          </button>
+        </div>
         
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <Link
